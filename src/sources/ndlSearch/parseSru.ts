@@ -246,6 +246,26 @@ function pickItemRecords(rdf: JsonRecord): JsonRecord[] {
   return toRecordArray(rdf["dcndl:Item"]);
 }
 
+// 書誌とデジコレの個体情報の両方に現れる。併記された館内利用も原文に残す。
+function digitalAccess(bib: JsonRecord, items: JsonRecord[]) {
+  const digitalItems = items.filter((item) =>
+    pickViewerUrl(flattenResourceLinks(item["rdfs:seeAlso"], item["dcterms:relation"])) ||
+    readNdlSearchString(item["@_rdf:about"])?.includes("/books/R100000039-I")
+  );
+  const labels = compactStrings([bib, ...digitalItems].flatMap((entry) =>
+    flattenResourceLinks(entry["dcterms:accessRights"], entry["dcndl:access"])
+  ));
+  const scopes = new Set(labels.map((label) => {
+    if (label === "インターネット公開") return "internet";
+    if (/^(?:図書館・個人|図書館|個人)送信対象$/.test(label)) return "ooc";
+    if (/^国立国会図書館内限定(?:公開)?$/.test(label)) return "inlibrary";
+    return "unknown";
+  }));
+  if (scopes.has("ooc")) scopes.delete("inlibrary");
+  const scope = digitalItems.length <= 1 && scopes.size === 1 ? [...scopes][0] : "unknown";
+  return { scope, labels };
+}
+
 function parseFacetGroup(extraResponseData: XmlObject | null, groupName: string) {
   if (!extraResponseData) {
     return {};
@@ -275,7 +295,9 @@ function parseFacetGroup(extraResponseData: XmlObject | null, groupName: string)
 }
 
 function projectRecord(record: JsonRecord): JsonRecord | null {
-  const recordData = asRecord(record.recordData);
+  const recordData = record.recordPacking === "string" && typeof record.recordData === "string"
+    ? parseXml(record.recordData)
+    : asRecord(record.recordData);
   const rdf = asRecord(recordData?.["rdf:RDF"]);
   const bib = rdf ? pickBibResource(rdf) : null;
 
@@ -345,6 +367,7 @@ function projectRecord(record: JsonRecord): JsonRecord | null {
     },
     tableOfContents: readNdlSearchStringList(bib["dcterms:tableOfContents"]),
     viewerUrl,
+    ...(digitalCollection ? { sruAccess: digitalAccess(bib, itemRecords) } : {}),
     accessNote,
     hasPageImages: viewerUrl !== null,
     hasTextCoordinates: false,

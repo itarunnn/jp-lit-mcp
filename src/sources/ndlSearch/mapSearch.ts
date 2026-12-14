@@ -314,6 +314,7 @@ export function mapNdlSearchSearchEntry(entry: unknown): SearchItem {
   const providerName = readNdlSearchString(record.providerName);
   const identifiers = readNdlSearchObject(record.identifiers);
   const sourceMetadata: Record<string, unknown> = {
+    ...(record.sruAccess ? { sru_access: record.sruAccess } : {}),
     ...(classification ? { classification } : {}),
     ...(repositoryNo ? { repository_no: repositoryNo } : {}),
     ...(providerId ? { provider_id: providerId } : {}),

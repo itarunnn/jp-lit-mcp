@@ -57,7 +57,7 @@
 デジコレ本体まで確認する調査は、次の順で進めます。
 
 1. `jp_lit_start_session` で調査 `session_id` を作ります。
-2. `jp_lit_search(source=ndl_digital, ...)` で書誌候補を探します。
+2. `jp_lit_search(source=ndl_digital, ...)` で書誌候補を探します。SRU の `source_metadata.sru_access.labels` に記載された公開範囲から、`scope` が `internet`（公開）なら必要な本文を優先し、`ooc`（送信対象）なら利用区分を確認します。`inlibrary`（館内限定）は遠隔本文確認から外し、`unknown` や値の欠落は必要に応じて公式画面で確認します。未知の資料の全文検索は書誌候補の範囲に限定しません。
 3. `jp_lit_search_fulltext(...)` で次世代デジタルライブラリー API の OCR 範囲を検索します。
 4. デジコレ本体の検索が必要で、ユーザーがブラウザ利用を許可している場合は、公式画面を別経路で検索します。
 5. 公式画面で観測した候補を `jp_lit_record_ndl_browser_search` へ渡します。
@@ -65,6 +65,8 @@
 7. 必要な候補に `jp_lit_annotate_session` で注記し、`jp_lit_export_session` または `jp_lit_export_view` で書き出します。
 
 MCP の調査 `session_id` と、ブラウザのログインセッションは別物です。`session_id` は検索結果や判断をまとめるローカル ID であり、ログイン cookie や認証情報ではありません。
+
+同梱 Skill の[公式検索の準備と記録](../skills/jp-lit-research/workflows/fulltext-page-lookup.md#公式検索の準備と記録)では、`plan` が[公開されている検索結果 URL の例](https://note.com/narisen2017/n/na6820ab3a51c)に沿って全文検索リンクを作り、`record` が実際の観測から入力 JSON を作ります。どちらも通信しません。検索語と公開範囲の反映を画面で確認し、資料種別は画面で追加してください。
 
 ## 取得失敗・アクセス停止時の扱い
 

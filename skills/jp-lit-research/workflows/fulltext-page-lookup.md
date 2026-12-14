@@ -58,6 +58,33 @@
 - エージェントは認証情報を要求せず、認証情報を入力しない。MCP もエージェントも cookie を受け取らない。CAPTCHA を回避しない。アクセス制限を回避しない。
 - MCP 本体はブラウザ・ログイン・外部通信を行わない。browser agent が公式画面を操作し、MCP は渡された観測値の検証・正規化・local cache/session 保存だけを担当する。
 
+### 公式検索の準備と記録
+
+1. 書誌から探す場合は `jp_lit_search(source=ndl_digital)` の `source_metadata.sru_access` で候補を選ぶ。[DC-NDL の個体情報](https://ndlsearch.ndl.go.jp/renkei/dcndl/version3)などの公開範囲を `labels` に残し、次のように `scope` を読む。
+   - `internet` は本文確認が必要な候補を優先する。
+   - `ooc` は送信対象。館内利用との併記もある。本人に適用される送信区分・閲覧・印刷可否は公式画面で確認する。
+   - `inlibrary` は一覧に残し、遠隔での本文確認から外す。
+   - `unknown`、項目欠落、表示との食い違いは必要に応じて資料詳細で確認する。既知の PID は選別後に `jp_lit_get_record` / `jp_lit_get_records` で詳細化する。
+2. 本文の語から未知の資料を探すときは書誌の PID 一覧に限定しない。Skill ディレクトリで以下の JSON を標準入力から `node scripts/ndl-browser-search.mjs plan` に渡す。
+
+```json
+{"session_id":"2026-12-15-091500","query":"普通選挙法","access":["internet","ooc"],"material_types":["図書"]}
+```
+
+3. `url` は未実行の検索リンク。公開範囲の省略時は3区分すべてを指定する。ブラウザ利用条件を満たす場合に限り開き、全文検索、検索語、公開範囲の反映を確認し、`manual_filters` の資料種別を画面で設定する。表示が違えば画面で設定し直す。
+4. 実際の画面から `observation` を埋め、これだけを `node scripts/ndl-browser-search.mjs record` の標準入力へ渡す。以下の調査ID、日時、検索語、ログイン状態、ページ、絞り込み、候補は実測値に差し替える。絞り込みなしは `filters: {}`。予定条件や API の候補を転記しない。
+
+```json
+{
+  "session_id":"2026-12-15-091500","query":"普通選挙法",
+  "checked_at":"2026-12-15T09:20:00+09:00","login_state":"logged_out","page":1,
+  "filters":{"access_scopes":["public"],"material_types":["図書"]},
+  "items":[{"pid":"123","title":"観測した書名","access_scope":"public","access_label":"インターネット公開"}]
+}
+```
+
+5. 出力を確認して `jp_lit_record_ndl_browser_search` に渡す。観測した PID から公式 viewer の正規 URL を組み立てるため、入力に URL は不要。項目の追加は下の契約に従う。未確認の閲覧・印刷は `not_checked`、総件数不明は `null` と `observed_lower_bound` になる。表示件数があれば `reported_total` と `total_relation` を両方指定する。正常な0件は `0` と `reported_exact`、候補も件数も未確認なら記録を作らず [失敗時の手順](../heuristics/failure-modes.md)を使う。
+
 ### 観測状態の契約
 
 検索ヒット、資料詳細、本文画像、資料内全文検索、印刷ダイアログ、PDF生成、保存は別状態である。画面を一段進んだだけで後続状態を推定せず、schema の実 enum をそのまま記録する。

@@ -59,7 +59,7 @@ description: >-
 - デジコレ公式画面のブラウザ操作は既定では行わない。公式画面の確認が調査範囲に有効なら、調査計画の提示時に未ログイン検索を実行してよいか確認する。
 - ログイン済み Chrome の利用は未ログイン検索とは別の権限とする。ただし「ログイン済みタブがあるから見て」など利用者が明示的に許可済みなら再確認しない。内蔵 Browser から Chrome へ、または未ログイン検索からログイン済み閲覧へ無断で切り替えない。
 - 許可済みのデジコレ公式画面で得た候補は会話内の別一覧で終わらせず、`jp_lit_record_ndl_browser_search` で API 検索と同じ `session_id` に保存し、`jp_lit_refine_results(session_id=...)` で統合する。権限・状態・`result_refs`・annotation/export の詳細は `workflows/fulltext-page-lookup.md` を読む。
-- デジコレ本体の網羅性を確認するかどうかは MCP の検索件数で決めない。許可を得て公式画面を確認した場合も、MCP の次世代デジタルライブラリー API 範囲と公式画面範囲を分けて報告する。
+- 書誌候補は SRU の `source_metadata.sru_access` で先に分類し、[公式検索の準備と記録](workflows/fulltext-page-lookup.md#公式検索の準備と記録)に進む。デジコレ本体の網羅性を確認するかどうかは MCP の検索件数で決めない。次世代デジタルライブラリー API 範囲と公式画面範囲を分けて報告する。
 - 選別済みの `ndl_digital` 候補は、OCR・閲覧経路・ブラウザ確認を判断する前に詳細化する。デジコレ PID が既知なら title を再検索しない。`pids` は1〜10件を受け付けるが、1件なら `jp_lit_get_record` の `pid`、2〜10件なら `jp_lit_get_records` の `pids` で現在の `manual_viewing` と `next_digital_library.available` を確認する。PID一覧全件の自動詳細化はしない。
 
 ## 本文確認ラベル
