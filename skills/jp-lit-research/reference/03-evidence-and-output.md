@@ -407,6 +407,9 @@ report 内では、total は検索元が返した総ヒット数、取得件数�
 - `selected`
 - `unselected`
 - `methods`: 検索条件ごとの最新保存entryから調査方法を出力する。対応formatはMarkdown / JSON
+- `research_log`: 「検索概要」「今回の確認範囲」「調査ログ」を含む Markdown を出力する。ユーザーが保存済みセッションの調査ログを読む場合は `jp_lit_export_session(session_id=SID, profile="research_log", format="markdown")` を使う。
+
+`research_log` に取得失敗・停止の経緯を残すときは、保存された検索entryの有無を確認する。entryがある場合は `search_attempt` と根拠を注釈へ保存する。entryがない場合は `jp_lit_update_session_trace` の未確認事項・次アクションに経路、分かった結果、根拠を記録してから書き出す。
 
 `methods` は機械が記録した検索条件・件数根拠と、agentが申告した目的・判断を区別する。取得時contextがない旧cacheは欠落を残し、全実行履歴、全件収集、本文確認を保証しない。CSL JSONには対応しない。詳細と呼び出し例は[使い方ガイド](https://github.com/itarunnn/jp-lit-mcp/blob/main/docs/usage-guide.md#検索条件と調査方法を保存する)を参照する。
 

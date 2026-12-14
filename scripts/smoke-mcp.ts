@@ -731,7 +731,21 @@ async function runLocalPersistenceSmoke(
     const snapshot = saved.entries.find(entry=>entry.tool === "jp_lit_search")?.method_snapshot;
     if (!snapshot?.context || snapshot.result_saved_at !== "2000-01-01T00:00:00.000Z" || snapshot.cache_hit !== true) throw new Error("Offline fixture acquisition context was not preserved.");
   }
-  if (JSON.stringify(await hashSavedState(getPersistenceRoot())) !== JSON.stringify(savedStateBefore)) throw new Error("Methods export mutated saved state.");
+  const researchLog = await client.callTool({
+    name: "jp_lit_export_session",
+    arguments: { session_id: options.sessionId, profile: "research_log", format: "markdown" }
+  });
+  const researchLogData = researchLog.structuredContent as { path?: string; item_count?: number; search_count?: number } | undefined;
+  if (!researchLogData?.path || researchLogData.item_count !== 1 || researchLogData.search_count !== 1) {
+    throw new Error("Research log export did not expose the saved candidate and search counts.");
+  }
+  const researchLogText = await readFile(researchLogData.path, "utf8");
+  for (const expected of ["## 検索概要", "## 今回の確認範囲", "## 調査ログ", "smoke trace", firstItem.title]) {
+    if (!researchLogText.includes(expected)) throw new Error("Research log export did not contain the saved trace.");
+  }
+  if (JSON.stringify(await hashSavedState(getPersistenceRoot())) !== JSON.stringify(savedStateBefore)) {
+    throw new Error("Session exports mutated saved state.");
+  }
 
   const startResult = await client.callTool({
     name: "jp_lit_start_session",

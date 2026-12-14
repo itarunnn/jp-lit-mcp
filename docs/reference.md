@@ -741,11 +741,13 @@ jp_lit_search(session_id=SID, source=cinii_books, query="近代日本文学", fi
 | ---- | -- | ---- | ---- |
 | `session_id` | string | 必須 | 新形式 `YYYY-MM-DD-HHMMSS-<8桁hex>`。旧 `YYYY-MM-DD-HHMMSS` も受理 |
 | `format` | string | `markdown` | `markdown` / `json` / `csl-json` |
-| `profile` | string | `full_log` | `full_log` / `selected` / `unselected` / `methods` |
+| `profile` | string | `full_log` | `full_log` / `selected` / `unselected` / `methods` / `research_log` |
 | `output_path` | string | 自動 | 出力先 |
 | `allow_external_path` | boolean | false | `exports/` 外へ出力する場合に明示的にtrueを指定する |
 | `overwrite` | boolean | false | 出力先の既存ファイルを上書きする場合に明示的にtrueを指定する |
-| `include_unselected` | boolean | true | 未採用候補を含めるか |
+| `include_unselected` | boolean | true | Markdown / JSON の `full_log` で未選別候補を含めるか |
+
+`profile="research_log"` は Markdown 専用です。「検索概要」「今回の確認範囲」「調査ログ」を `exports/<session_id>.research_log.md` に出力します。`item_count` はエントリーごとのラベル付き候補数の合計、`search_count` は検索・公式画面観察・検索試行注釈のある保存エントリー数です。`include_unselected` は `full_log` に適用します。出力先と上書きには表の引数を使います。[調査ログの利用例](usage-guide.md#調査ログをmarkdownで書き出す)を参照してください。
 
 `profile="methods"` はmarkdown/json専用。methods+csl-jsonは書き込み前の入力検証で拒否します。methodsは `item_count=0` と任意の `search_count`（保存検索entry数）を返し、書誌itemsを含めません。既存の出力path・上書きflagを使用し、session/cacheを更新せずnetworkを呼びません。
 

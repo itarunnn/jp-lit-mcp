@@ -834,6 +834,9 @@ jp_lit_start_session(research_goal="次の調査テーマ", scope_note="対象�
 # 調査結果を exports/ に書き出す（既定は Markdown / full_log）
 jp_lit_export_session(session_id=SID, format="markdown", profile="full_log", include_unselected=true)
 
+# 検索条件、確認範囲、次の行動を調査ログとして書き出す
+jp_lit_export_session(session_id=SID, format="markdown", profile="research_log")
+
 # 採用候補だけを書き出す
 jp_lit_export_session(session_id=SID, format="markdown", profile="selected")
 
@@ -893,6 +896,24 @@ AIへ「この調査の保存先を絶対パスで教えてください」と依
   - 候補に残さなかった項目だけを出す
 - `methods`
   - 保存された検索方法をMarkdown / JSONへ出す
+- `research_log`
+  - 検索概要、今回の確認範囲、調査ログをMarkdownへ出す
+
+### 調査ログをMarkdownで書き出す
+
+AIに「このセッションを、検索概要・今回の確認範囲・調査ログつきのMarkdownにしてください」と依頼できます。ツールを直接呼ぶ場合は、実際のセッションIDを指定します。
+
+```json
+{"tool":"jp_lit_export_session","arguments":{"session_id":"2026-11-28-100000-a1b2c3d4","profile":"research_log","format":"markdown"}}
+```
+
+既定の出力先は `exports/<session_id>.research_log.md` です。同じファイルを再生成するときは `overwrite=true` を指定します。
+
+- **検索概要**には調査目的、対象範囲、利用したDB・経路と結果、ラベル付き候補、経路の計画を表示します。
+- **今回の確認範囲**には候補の採否理由と参照先、記録された書誌・要旨・目次・本文などの確認範囲、未確認事項と次の行動を表示します。
+- **調査ログ**には保存された各操作の検索語、条件、経路、成否、件数、根拠参照を表示します。APIの観察日時、公式画面・外部Webを確認した日時、結果や注釈の保存日時は、それぞれ記録された箇所に表示します。
+
+提供元の総件数、取得件数、応答に含まれた件数、注釈で申告された抽出件数を別々に読み取れます。取得失敗で値が分からない場合は「不明」、経路計画上の未実行は「未実行」、観察日時や注釈が保存されていない場合は「未記録」と表示します。検索エントリーを残せなかった失敗は、保存済みの未確認事項と次の行動から確認できます。旧セッションで現在のキャッシュを参照する場合は、その出所を表示します。操作はセッションでの保存順に並び、同じ条件の検索は再利用時に更新されることがあります。
 
 ### 検索条件と調査方法を保存する
 

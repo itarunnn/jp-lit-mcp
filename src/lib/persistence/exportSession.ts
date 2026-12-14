@@ -2,10 +2,12 @@ import { buildSearchMethodsManifest, renderSearchMethodsMarkdown } from "./searc
 import path from "node:path";
 
 import { extractCandidateItems } from "../candidateResultAdapters.js";
+import type { ExportSessionInput } from "../schemas.js";
 import { resolveExportTarget, writeExportFile } from "./exportPath.js";
 import { getExportsRoot } from "./paths.js";
 import type { FileCache } from "./fileCache.js";
 import type { CacheEnvelope, EvidenceRef, SessionDocument } from "./types.js";
+import { renderResearchLogMarkdown } from "./researchLog.js";
 import {
   extractCslSourceItems,
   findCslSourceItem,
@@ -16,8 +18,8 @@ import {
 export interface SessionExporter {
   exportSession(input: {
     session: SessionDocument;
-    format: "markdown" | "json" | "csl-json";
-    profile: "full_log" | "selected" | "unselected" | "methods";
+    format: ExportSessionInput["format"];
+    profile: ExportSessionInput["profile"];
     outputPath?: string;
     allowExternalPath: boolean;
     overwrite: boolean;
@@ -28,8 +30,8 @@ export interface SessionExporter {
 function defaultExportPath(
   baseDir: string,
   sessionId: string,
-  profile: "full_log" | "selected" | "unselected" | "methods",
-  format: "markdown" | "json" | "csl-json"
+  profile: ExportSessionInput["profile"],
+  format: ExportSessionInput["format"]
 ) {
   const extension = format === "markdown" ? "md" : format === "csl-json" ? "csl.json" : "json";
   const basename =
@@ -408,11 +410,17 @@ export function createSessionExporter(
       includeUnselected
     }) {
       if (profile === "methods" && format === "csl-json") throw new Error("methods profile supports markdown or json");
+      if (profile === "research_log" && format !== "markdown") throw new Error("research_log profile supports markdown only");
       const target = await resolveExportTarget({
         baseDir,
         outputPath: outputPath ?? defaultExportPath(baseDir, session.session_id, profile, format),
         allowExternalPath
       });
+      if (profile === "research_log") {
+        const { markdown, itemCount, searchCount } = await renderResearchLogMarkdown(session, cache);
+        await writeExportFile(target, markdown, overwrite, { baseDir, allowExternalPath });
+        return { path: target, itemCount, searchCount };
+      }
       if (profile === "methods") {
         const cacheByKey = new Map<string, CacheEnvelope<unknown> | null>();
         for (const entry of session.entries) {

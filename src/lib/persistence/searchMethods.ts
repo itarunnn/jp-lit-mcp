@@ -85,6 +85,59 @@ export interface SearchMethodsManifest {
   limitations: string[];
 }
 
+export function readSearchMethod(
+  entry: SessionDocument["entries"][number],
+  cache: CacheEnvelope<unknown> | null | undefined
+): SearchMethodsManifest["methods"][number] {
+  const input = requestedSchema.safeParse(entry.input);
+  const requested: Record<string, unknown> = input.success ? input.data : {};
+  const query = typeof requested.query === "string" ? requested.query : null;
+  let snapshot: MethodSnapshot | null = null;
+  let origin: SearchMethodsManifest["methods"][number]["evidence_origin"] = "input_only";
+  if (entry.method_snapshot) {
+    const saved = entry.method_snapshot;
+    snapshot = {
+      schema_version: 1,
+      observed_at: saved.observed_at,
+      result_saved_at: saved.result_saved_at,
+      cache_hit: saved.cache_hit,
+      total: saved.total,
+      returned_count: saved.returned_count,
+      context: safeContext(saved.context)
+    };
+    origin = "session_snapshot";
+  }
+  else {
+    const content = cache?.structured_content as {
+      total?: unknown;
+      items?: unknown;
+      search_context?: unknown;
+    } | undefined;
+    if (cache && typeof content?.total === "number" && Number.isFinite(content.total) && Array.isArray(content.items)) {
+      snapshot = {
+        schema_version: 1,
+        observed_at: null,
+        result_saved_at: cache.saved_at,
+        cache_hit: null,
+        total: content.total,
+        returned_count: content.items.length,
+        context: safeContext(content.search_context)
+      };
+      origin = "cache_snapshot";
+    }
+  }
+  return {
+    tool: "jp_lit_search",
+    cache_key: entry.cache_key,
+    requested,
+    query,
+    query_script: query === null ? null : detectQueryScript(query),
+    evidence_origin: origin,
+    snapshot,
+    sources: snapshot?.context?.sources ?? []
+  };
+}
+
 export function buildSearchMethodsManifest(session: SessionDocument, cacheByKey: ReadonlyMap<string, CacheEnvelope<unknown> | null>, exportedAt: string): SearchMethodsManifest {
   const methods: SearchMethodsManifest["methods"] = [];
   const excluded = new Map<string, number>();
@@ -93,54 +146,7 @@ export function buildSearchMethodsManifest(session: SessionDocument, cacheByKey:
       excluded.set(entry.tool, (excluded.get(entry.tool) ?? 0) + 1);
       continue;
     }
-    const input = requestedSchema.safeParse(entry.input);
-    const requested: Record<string, unknown> = input.success ? input.data : {};
-    const query = typeof requested.query === "string" ? requested.query : null;
-    let snapshot: MethodSnapshot | null = null;
-    let origin: SearchMethodsManifest["methods"][number]["evidence_origin"] = "input_only";
-    if (entry.method_snapshot) {
-      const saved = entry.method_snapshot;
-      snapshot = {
-        schema_version: 1,
-        observed_at: saved.observed_at,
-        result_saved_at: saved.result_saved_at,
-        cache_hit: saved.cache_hit,
-        total: saved.total,
-        returned_count: saved.returned_count,
-        context: safeContext(saved.context)
-      };
-      origin = "session_snapshot";
-    }
-    else {
-      const cache = cacheByKey.get(`${entry.tool}/${entry.cache_key}`);
-      const content = cache?.structured_content as {
-        total?: unknown;
-        items?: unknown;
-        search_context?: unknown;
-      } | undefined;
-      if (cache && typeof content?.total === "number" && Number.isFinite(content.total) && Array.isArray(content.items)) {
-        snapshot = {
-          schema_version: 1,
-          observed_at: null,
-          result_saved_at: cache.saved_at,
-          cache_hit: null,
-          total: content.total,
-          returned_count: content.items.length,
-          context: safeContext(content.search_context)
-        };
-        origin = "cache_snapshot";
-      }
-    }
-    methods.push({
-      tool: "jp_lit_search",
-      cache_key: entry.cache_key,
-      requested,
-      query,
-      query_script: query === null ? null : detectQueryScript(query),
-      evidence_origin: origin,
-      snapshot,
-      sources: snapshot?.context?.sources ?? []
-    });
+    methods.push(readSearchMethod(entry, cacheByKey.get(`${entry.tool}/${entry.cache_key}`)));
   }
   return {
     schema_version: 1,

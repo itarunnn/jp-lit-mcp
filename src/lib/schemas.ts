@@ -1073,13 +1073,14 @@ export const updateSessionTraceOutputSchema = z.object({
   next_action_count: z.number().int().nonnegative()
 });
 
+const exportSessionProfileSchema = z.enum(["full_log", "selected", "unselected", "methods", "research_log"]);
+
 export const exportSessionInputToolSchema = z.object({
   session_id: sessionIdInputFieldSchema.describe("書き出す調査セッションID。"),
   format: z.enum(["markdown", "json", "csl-json"]).default("markdown").describe("出力形式。markdown は人間向け、json は完全な構造化ログ、csl-json は文献管理向け。"),
-  profile: z
-    .enum(["full_log", "selected", "unselected", "methods"])
+  profile: exportSessionProfileSchema
     .default("full_log")
-    .describe("書き出す範囲。full_log は全履歴、selected は選別済み候補、unselected は未選別候補、methods は保存された検索方法（markdown/json）。"),
+    .describe("書き出す範囲。full_log はセッション全体、selected は選別済み候補、unselected は未選別候補、methods は保存された検索方法（markdown/json）、research_log は検索概要・確認範囲・調査ログ（markdown）。"),
   output_path: z.string().trim().min(1).optional().describe("出力先ファイルパス。未指定なら MCPサーバーの作業ディレクトリ（cwd）内の exports/ に自動生成する。"),
   allow_external_path: z.boolean().default(false).describe("true の場合のみ MCPサーバーの作業ディレクトリ（cwd）内の exports/ 外への書き出しを許可する。"),
   overwrite: z.boolean().default(false).describe("true の場合のみ既存ファイルの上書きを許可する。"),
@@ -1089,12 +1090,15 @@ export const exportSessionInputToolSchema = z.object({
 export const exportSessionInputSchema = exportSessionInputToolSchema.refine(
   input => input.profile !== "methods" || input.format !== "csl-json",
   {message: "methods profile supports markdown or json", path: ["format"]}
+).refine(
+  input => input.profile !== "research_log" || input.format === "markdown",
+  {message: "research_log profile supports markdown only", path: ["format"]}
 );
 
 export const exportSessionOutputSchema = z.object({
   session_id: z.string(),
   format: z.enum(["markdown", "json", "csl-json"]),
-  profile: z.enum(["full_log", "selected", "unselected", "methods"]),
+  profile: exportSessionProfileSchema,
   path: z.string(),
   exported_at: z.string(),
   item_count: z.number().int().nonnegative(),
