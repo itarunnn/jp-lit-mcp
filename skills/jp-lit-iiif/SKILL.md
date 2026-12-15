@@ -1,11 +1,13 @@
 ---
 name: jp-lit-iiif
-description: Use when the user wants IIIF page or region curation, TEI image links, local kuzushiji OCR, multimodal reading, or similar-figure alignment and differences with provenance.
+description: Use when the user wants IIIF page or region curation, public-domain IIIF PDF export, TEI image links, local kuzushiji OCR, multimodal reading, or similar-figure alignment and differences with provenance.
 metadata:
   short-description: "IIIF資料の比較と出典付き画像読解"
 ---
 
 # IIIF資料の比較と画像読解
+
+指定された公開コマの PDF 化には、CLI の help に `export_pdf` がある場合に[公開画像のPDF保存](references/workflow.md#公開画像のpdf保存)を使う。ログイン不要の公開範囲と権利表示を事前に確認する。
 
 選んだ資料のページ・矩形をローカル比較画面で記録し、画像と出典を既存AIアプリへ渡す。CLI呼び出し、要求JSON、再開、テキスト併読は[workflow](references/workflow.md)を必要な段階で読む。
 

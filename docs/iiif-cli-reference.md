@@ -78,6 +78,28 @@ npx --yes --package=jp-lit-mcp@0.19.2 jp-lit-iiif serve --workspace "J:/Research
 
 共通の操作は比較を助けます。撮影の色・照明・解像度・実寸は資料ごとに異なります。画面の拡大率を実物の縮尺と見なさず、印刷頁とCanvasの順序を別に記録します。
 
+## 公開コマを1つのPDFに保存する
+
+CLI の `--help` に `export_pdf` がある版で使えます。開発 checkout では `npm run build` の後、`node scripts/iiif-workbench.mjs --request request.json` で実行します。先に `inspect_manifest` と提供機関の案内で資料、ログイン不要の公開範囲、権利、画像取得の条件、コマ順を確認し、利用者の指定範囲に限って `image_permission_confirmed` を true にします。[国立国会図書館のデータ URI](https://www.ndl.go.jp/dlib/standards/lod/uri)と[IIIF 仕様](https://dl.ndl.go.jp/static/files/IIIF_interface_Jp.pdf)も参照してください。
+
+```json
+{
+  "api_version": "0.1",
+  "operation": "export_pdf",
+  "manifest_url": "https://dl.ndl.go.jp/api/iiif/3048007/manifest.json",
+  "first_canvas": 1,
+  "last_canvas": 2,
+  "width": 1600,
+  "image_permission_confirmed": true,
+  "output_dir": "J:/Research/ndl-3048007-1-2"
+}
+```
+
+- 範囲は manifest の Canvas 順で1始まり、両端を含みます。見開きも1コマ1ページです。`width` は希望する画像幅で、既定1600、1〜4096ピクセル、Canvas 幅が上限です。JPEG を再圧縮せず、実画像の縦横比を保ち、150 ppi 相当のページにします。
+- 対象は公開 HTTPS の Presentation 2/3、単一 sequence、各コマが全画面の単一画像で、同一オリジンの Image API 2/3 level1/2 を宣言するものです。資料の PDM または Creative Commons の Public Domain Mark / CC0 表示が必要です。NDL では `Access Restrictions` の `PDM` を確認し、PID と画像の対応も検査します。認証・送信・館内限定・権利不明・条件の不一致は停止します。サービスの利用条件は別途確認してください。
+- manifest 1件と指定コマごとの JPEG を直列で取得します。画像要求前に毎回1秒待ち、同時接続1、自動再試行・リダイレクトなし。1件15秒、10 MiB、1画像1600万画素、合計画像192 MiB が上限です。429・拒否・画像不正で停止します。並列起動や接続元変更による再試行を避けてください。
+- 新規の絶対パス `output_dir` に `source.json` と `document.pdf` を保存します。出典には PID（NDL）、manifest URL、各コマの Canvas ID・画像 URL・実寸、取得時刻、権利表示、SHA-256 を記録します。既存の保存先は上書きしません。取得途中で失敗した場合は `failure.json` の停止コマ・取得済み画像数・HTTP 状態を確認します。完成 PDF は全コマの検査後にだけ保存します。自動再開はありません。
+
 ## 原テキストと画像をAIへ渡す
 
 v3の既存テキストがあるページは「表示ページの既存テキストを読む」で取り出し、領域へ関連付けられます。手動翻刻のJSONも、出典path/hashとCanvasを付けてimportできます。原テキストとAIの補正候補を別に保存します。

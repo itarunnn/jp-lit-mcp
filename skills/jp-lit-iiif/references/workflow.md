@@ -12,6 +12,21 @@ Node22以上を使う。v0.17.0から配布する。通常導入はrepo外から
 
 `inspect_manifest`に`manifest_url`を渡す。必要に応じて`source`、`source_id`、`record_url`、`sequence_id`を追加する。返るCanvas順序は1始まりで、印刷頁とは別の情報である。
 
+## 公開画像のPDF保存
+
+`--help` に `export_pdf` がある CLI を使う。先に公式の利用条件と `inspect_manifest` で、指定資料、1始まりのコマ範囲、ログイン不要の公開、パブリックドメイン表示（PDM・CC0）を確認する。条件不明・個人送信・館内限定・認証要求では停止する。利用者が指定したコマだけを次の形式で要求する。
+
+```json
+{
+  "api_version":"0.1","operation":"export_pdf",
+  "manifest_url":"https://dl.ndl.go.jp/api/iiif/3048007/manifest.json",
+  "first_canvas":1,"last_canvas":2,"width":1600,
+  "output_dir":"/absolute/project/new-pdf","image_permission_confirmed":true
+}
+```
+
+両端を含む連続範囲を1コマ1ページにする。幅は1〜4096ピクセル、保存先は新しい絶対パス。直列で実行し、成功時は `pdf_path`、`page_count`、`source_path` と出典のコマ順を照合する。失敗時は `failure.json` と CLI のエラーから停止位置を報告し、429・ブロック時はその経路を止める。
+
 ## 比較画面を準備する
 
 `prepare_workspace`に1〜4件の`candidates`と`output_dir`を渡す。candidateは`source`、`source_id`、`record_url`（不明はnull）、`manifest_url`、`acquisition`、`verification_state="candidate"`を持つ。acquisitionは`provider_metadata`／`derived_from_pid`／`manual_url`。v2のsequence指定は`sequence_ids`のmanifest URLをkeyにする。

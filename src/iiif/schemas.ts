@@ -139,6 +139,16 @@ const absolute = z
   .string()
   .refine((v) => path.isAbsolute(v), "絶対pathを指定してください");
 export const requestSchema = z.discriminatedUnion("operation", [
+  z.object({
+    api_version: z.literal("0.1"),
+    operation: z.literal("export_pdf"),
+    manifest_url: z.string().url().max(4096),
+    first_canvas: z.number().int().min(1).max(2000),
+    last_canvas: z.number().int().min(1).max(2000),
+    width: z.number().int().min(1).max(4096).default(1600),
+    output_dir: absolute,
+    image_permission_confirmed: z.literal(true),
+  }).strict(),
   buildBookRequestSchema.extend({api_version:z.literal("0.1"),operation:z.literal("build_book_structure")}),
   reviewBookRequestSchema.extend({api_version:z.literal("0.1"),operation:z.literal("review_book_structure")}),
   exportBookRequestSchema.extend({api_version:z.literal("0.1"),operation:z.literal("export_book_structure")}),

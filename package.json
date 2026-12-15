@@ -112,6 +112,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "fast-xml-parser": "^5.10.1",
+    "jpeg-js": "^0.4.4",
+    "pdf-lib": "^1.17.1",
     "zod": "^3.23.8"
   },
   "engines": {

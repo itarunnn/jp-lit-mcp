@@ -23,7 +23,7 @@ import { compareImages,importComparison,protectComparisonOutput } from "./imageC
 import { protectWorkspaceSources } from "./outputProtection.js";
 import type { CliIo, IiifWorkspace, ManifestCandidate } from "./types.js";
 const help =
-  'jp-lit-iiif --request <UTF-8 JSON path>\njp-lit-iiif serve --workspace <absolute workspace.json path>\napi_version: "0.1"; operations: inspect_manifest / prepare_workspace / export_evidence / link_tei / inspect_ocr_provider / run_ocr / import_ocr / export_ocr_tei / build_book_structure / review_book_structure / export_book_structure / evaluate_ocr / prepare_reading / import_reading / compare_images / import_comparison\n';
+  'jp-lit-iiif --request <UTF-8 JSON path>\njp-lit-iiif serve --workspace <absolute workspace.json path>\napi_version: "0.1"; operations: inspect_manifest / prepare_workspace / export_evidence / export_pdf / link_tei / inspect_ocr_provider / run_ocr / import_ocr / export_ocr_tei / build_book_structure / review_book_structure / export_book_structure / evaluate_ocr / prepare_reading / import_reading / compare_images / import_comparison\n';
 export async function runIiifCli(argv: string[], io: CliIo): Promise<number> {
   let phase: "input" | "operation" = "input";
   try {
@@ -65,7 +65,10 @@ export async function runIiifCli(argv: string[], io: CliIo): Promise<number> {
     );
     phase = "operation";
     let result: unknown;
-    if (request.operation === "build_book_structure") {
+    if (request.operation === "export_pdf") {
+      const { exportPdf } = await import("./pdf.js");
+      result = await exportPdf(request);
+    } else if (request.operation === "build_book_structure") {
       const {api_version,operation,...args}=request;result=await buildBookStructure(args);
     } else if(request.operation === "review_book_structure") {
       const {api_version,operation,...args}=request;result=await reviewBookStructure(args);
