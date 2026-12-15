@@ -1,5 +1,7 @@
 import { InvalidRequestError } from "../errors.js";
-import { recordNdlBrowserSearchInputSchema, type RecordNdlBrowserSearchInput } from "../schemas.js";
+import type { ZodRawShape } from "zod";
+import * as schemas from "../schemas.js";
+import type { RecordNdlBrowserSearchInput } from "../schemas.js";
 import { ndlPidToDigitalSourceId } from "../sourceId.js";
 import type { SearchSourceContext } from "../searchContext.js";
 import { cachedToolSchema, cacheKeySchema } from "./cacheIdentity.js";
@@ -38,25 +40,36 @@ const browserContentLabel = {
   page_image_checked: "資料のページ画像を確認"
 };
 
-const routes: Readonly<Record<string, { name: string; source?: string }>> = {
+const routes: Readonly<Record<string, { name: string; source?: string; fields?: ZodRawShape }>> = {
   jp_lit_search: { name: "書誌検索 API" },
-  jp_lit_record_ndl_browser_search: { name: "デジコレ公式画面（手動観察）", source: "ndl_digital" },
-  jp_lit_search_fulltext: { name: "次世代デジタルライブラリー API", source: "ndl_digital" },
-  jp_lit_search_pages: { name: "次世代デジタルライブラリー API", source: "ndl_digital" },
-  jp_lit_get_fulltext: { name: "次世代デジタルライブラリー API", source: "ndl_digital" },
-  jp_lit_get_text_coordinates: { name: "次世代デジタルライブラリー API", source: "ndl_digital" },
-  jp_lit_search_illustrations: { name: "次世代デジタルライブラリー API", source: "ndl_digital" },
-  jp_lit_get_record: { name: "書誌取得 API" },
-  jp_lit_enrich_record: { name: "書誌照合 API" },
-  jp_lit_resolve_authority: { name: "Web NDL Authorities API", source: "ndl_authorities" },
-  jp_lit_find_authority_terms_by_classification: { name: "Web NDL Authorities API", source: "ndl_authorities" },
-  jp_lit_suggest_classification_codes: { name: "Web NDL Authorities API", source: "ndl_authorities" },
-  jp_lit_search_guides_cases: { name: "レファレンス協同データベース API", source: "crd" },
-  jp_lit_search_guides_manuals: { name: "レファレンス協同データベース API", source: "crd" },
-  jp_lit_search_kaken_projects: { name: "KAKEN API", source: "kaken" },
-  jp_lit_search_kokusho_fulltext: { name: "国書データベース API", source: "kokusho" },
-  jp_lit_search_kokusho_image_tags: { name: "国書データベース API", source: "kokusho" }
+  jp_lit_record_ndl_browser_search: { name: "デジコレ公式画面（手動観察）", source: "ndl_digital", fields: schemas.recordNdlBrowserSearchInputSchema.innerType().shape },
+  jp_lit_search_fulltext: { name: "次世代デジタルライブラリー API", source: "ndl_digital", fields: schemas.searchFulltextInputSchema.shape },
+  jp_lit_search_pages: { name: "次世代デジタルライブラリー API", source: "ndl_digital", fields: schemas.searchPagesInputSchema.shape },
+  jp_lit_get_fulltext: { name: "次世代デジタルライブラリー API", source: "ndl_digital", fields: schemas.fulltextInputSchema.shape },
+  jp_lit_get_text_coordinates: { name: "次世代デジタルライブラリー API", source: "ndl_digital", fields: schemas.textCoordinatesInputSchema.shape },
+  jp_lit_search_illustrations: { name: "次世代デジタルライブラリー API", source: "ndl_digital", fields: schemas.searchIllustrationsInputSchema.shape },
+  jp_lit_get_record: { name: "書誌取得 API", fields: schemas.recordInputToolSchema.shape },
+  jp_lit_enrich_record: { name: "書誌照合 API", fields: schemas.enrichRecordInputToolSchema.shape },
+  jp_lit_resolve_authority: { name: "Web NDL Authorities API", source: "ndl_authorities", fields: schemas.resolveAuthorityInputSchema.shape },
+  jp_lit_find_authority_terms_by_classification: { name: "Web NDL Authorities API", source: "ndl_authorities", fields: schemas.authorityTermsByClassificationInputSchema.shape },
+  jp_lit_suggest_classification_codes: { name: "Web NDL Authorities API", source: "ndl_authorities", fields: schemas.suggestClassificationCodesInputSchema.shape },
+  jp_lit_search_guides_cases: { name: "レファレンス協同データベース API", source: "crd", fields: schemas.guidesCasesInputSchema.shape },
+  jp_lit_search_guides_manuals: { name: "レファレンス協同データベース API", source: "crd", fields: schemas.guidesManualsInputSchema.shape },
+  jp_lit_search_kaken_projects: { name: "KAKEN API", source: "kaken", fields: schemas.searchKakenProjectsInputSchema.shape },
+  jp_lit_search_kokusho_fulltext: { name: "国書データベース API", source: "kokusho", fields: schemas.searchKokushoFulltextInputSchema.shape },
+  jp_lit_search_kokusho_image_tags: { name: "国書データベース API", source: "kokusho", fields: schemas.searchKokushoImageTagsInputSchema.shape }
 };
+
+// 旧入力の未知項目を出力せず、欠落した条件を現在の既定値で補わない。
+function savedConditions(input: Record<string, unknown>, fields?: ZodRawShape) {
+  const result: Record<string, unknown> = {};
+  for (const [key, schema] of Object.entries(fields ?? {})) {
+    if (["session_id", "force_refresh", "items"].includes(key) || !Object.hasOwn(input, key)) continue;
+    const parsed = schema.safeParse(input[key]);
+    if (parsed.success) result[key] = parsed.data;
+  }
+  return result;
+}
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -269,15 +282,16 @@ function renderEntry(
     ? null : currentCache;
   const { trace } = entry;
   const route = routes[entry.tool];
+  const method = entry.tool === "jp_lit_search" ? readSearchMethod(entry, cache) : null;
+  const input = method?.requested ?? savedConditions(entry.input, route?.fields);
   const observation = entry.tool === "jp_lit_record_ndl_browser_search"
-    ? recordNdlBrowserSearchInputSchema.safeParse({ ...entry.input, session_id: sessionId })
+    ? schemas.recordNdlBrowserSearchInputSchema.safeParse({ ...input, items: entry.input.items, session_id: sessionId })
     : undefined;
   const browser = observation?.success ? observation.data : undefined;
-  const method = entry.tool === "jp_lit_search" ? readSearchMethod(entry, cache) : null;
   const items = browser ? browser.items.map(item => ({
     source: "ndl_digital", source_id: ndlPidToDigitalSourceId(item.pid), title: item.title, url: item.viewer_url
   })) : cachedItems(cache);
-  const sources = new Set([route?.source, asText(entry.input.source), trace?.search_attempt?.source].filter(hasText));
+  const sources = new Set([route?.source, asText(input.source), trace?.search_attempt?.source].filter(hasText));
   for (const source of method?.sources ?? []) sources.add(source.source);
   if (!sources.size) {
     for (const source of items.map(item => item.source).filter(hasText)) sources.add(source);
@@ -285,7 +299,7 @@ function renderEntry(
   const heading = `### ${index + 1}. ${inline(entry.tool)}`;
   lines.push(heading, "");
   lines.push(`- 経路 ${route?.name ?? "未記録"} / DB・サービス ${[...sources].map(inline).join("、") || "未記録"}`);
-  const query = asText(entry.input.query) ?? asText(entry.input.keyword);
+  const query = asText(input.query) ?? asText(input.keyword);
   if (query) lines.push(`- 検索語 ${inline(query)}`);
   if (trace?.agent_label) lines.push(`- 担当 ${inline(trace.agent_label)}`);
   if (trace?.task_scope) lines.push(`- 担当範囲 ${inline(trace.task_scope)}`);
@@ -300,9 +314,8 @@ function renderEntry(
     lines.push("- 抽出件数 未記録");
   }
   lines.push(`- 保存結果の参照 ${inline(entry.result_ref.tool)}/${inline(entry.result_ref.cache_key)}${cache ? "" : "（キャッシュ参照不可）"}`);
-  const { query: _query, keyword: _keyword, ...conditions } = entry.input;
+  const { query: _query, keyword: _keyword, ...conditions } = input;
   if (query && /\s{2,}|[\r\n\t]/.test(query)) conditions[hasText(_query) ? "query" : "keyword"] = query;
-  if (entry.tool === "jp_lit_record_ndl_browser_search") delete conditions.items;
   if (Object.keys(conditions).length) {
     lines.push("- 保存入力の条件", ...jsonBlock(conditions));
   }

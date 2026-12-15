@@ -519,6 +519,13 @@ export const recordNdlBrowserSearchInputSchema = z.object({
   items: z.array(browserSearchObservationItemSchema).max(100)
 }).strict().superRefine((data, ctx) => {
   if (data.reported_total === null) {
+    if (data.items.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items"],
+        message: "At least one observed item is required when reported_total is unknown"
+      });
+    }
     if (data.total_relation !== "observed_lower_bound") {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

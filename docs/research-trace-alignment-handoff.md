@@ -18,13 +18,13 @@
 4. 提供元の総件数、実際の取得件数、選別した件数は記録の意味どおりに表示する。正常0件、部分成功、失敗・停止、未実行、未記録を区別する。失敗で検索entryが保存されなかった場合は、保存済みの未確認事項・次の行動を表示する。件数不明は0件にせず、調査方法の最新entryを全実行履歴として扱わない。
 5. 既存 `full_log`・`selected`・`unselected`・`methods`、JSON・CSL JSON、保存データの互換性を検証する。再出力、旧セッション、正常0件、部分成功、検索entryがない失敗、本文未確認の候補を含むテストを追加し、関連テストとrepo指定の検証を実行する。前回の記録や別repoの保存データは引き続き各repoの形式で扱う。
 
-multilingual側の表示仕様は `J:/apps/multilingual-research-mcp/.worktrees/jp-lit-research-log-20261128/docs/reviews/2026-11-28-jp-lit-research-trace-contract.md`。実装ブランチは `codex/jp-lit-research-log` で、呼び出しは `research_export_session(mode="research_log", format="markdown")`。jp-lit側の実装・テスト・利用ガイド・引き継ぎをこのrepo内で完結させ、配布と公開は別工程とする。
+multilingual-research-mcp 側の表示仕様は `docs/reviews/2026-11-28-jp-lit-research-trace-contract.md`。実装ブランチは `codex/jp-lit-research-log` で、呼び出しは `research_export_session(mode="research_log", format="markdown")`。jp-lit側の実装・テスト・利用ガイド・引き継ぎをこのrepo内で完結させ、配布と公開は別工程とする。
 
 ## jp-lit 側の引き継ぎ
 
 ローカルブランチ `codex/jp-lit-research-log` の呼び出しは `jp_lit_export_session(session_id=SID, profile="research_log", format="markdown")`。出力は `exports/<session_id>.research_log.md` に保存する。既存ファイルを更新する場合は `overwrite=true` を指定する。
 
-- [実装計画と対応状況](../plans/research_log_export_plan.md)
+- [セッションの出力処理](../src/lib/persistence/exportSession.ts)
 - [使い方ガイド](usage-guide.md#調査ログをmarkdownで書き出す)
 - [ツール仕様](reference.md#jp_lit_export_session)
 - [表示処理](../src/lib/persistence/researchLog.ts)と[回帰テスト](../tests/jpLitResearchLog.test.ts)

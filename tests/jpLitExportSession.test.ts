@@ -1524,6 +1524,19 @@ describe("jp_lit_export_session", () => {
     expect(await readFile(existingExternalPath, "utf8")).not.toBe("external sentinel");
   });
 
+  it("rejects a dangling export link before opening the destination for overwrite", async () => {
+    const { baseDir, tool } = await createExportSessionFixture();
+    const target = path.join(await createTempDir(), "missing");
+    const exportsDir = path.join(baseDir, "exports");
+    await mkdir(exportsDir, { recursive: true });
+    const link = path.join(exportsDir, "link");
+    await symlink(target, link, process.platform === "win32" ? "junction" : "file");
+    await expect(tool({
+      format: "markdown", output_path: link, overwrite: true
+    })).rejects.toThrow(/allow_external_path/);
+    await expect(readFile(target)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
   it("rejects an exports junction that resolves outside the exports root", async () => {
     const { baseDir, tool } = await createExportSessionFixture();
     const externalDir = await createTempDir();

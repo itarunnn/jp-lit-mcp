@@ -1,4 +1,4 @@
-import { mkdir, realpath, writeFile } from "node:fs/promises";
+import { lstat, mkdir, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { InvalidRequestError } from "../errors.js";
@@ -39,6 +39,15 @@ async function resolveVirtualRealPath(inputPath: string) {
     } catch (error) {
       if (!isMissingPathError(error)) {
         throw new InvalidRequestError("output_path could not be resolved safely");
+      }
+
+      // リンク先が未作成でも、上書き時にはリンクをたどって新規作成され得る。
+      const entry = await lstat(existing).catch(error => {
+        if (!isMissingPathError(error)) throw error;
+        return null;
+      });
+      if (entry?.isSymbolicLink()) {
+        throw new InvalidRequestError("dangling output_path link requires allow_external_path=true");
       }
 
       const parent = path.dirname(existing);

@@ -255,6 +255,38 @@ it("reads an old archive and treats the current cache and observation time indep
   expect(markdown).not.toContain("正常0件");
 });
 
+it("exports only known search fields from legacy inputs, including nested filters", async () => {
+  const { sessions, session_id, log } = await fixture();
+  await sessions.appendEntry(savedEntry("jp_lit_search", {
+    query: "東京  遊戯", source: "ndl_search", token: "PRIVATE_SENTINEL",
+    filters: { ndl: { ndc: "9", token: "PRIVATE_SENTINEL" } }
+  }), session_id);
+  const { markdown } = await log();
+  expect(markdown).toContain('"query": "東京  遊戯"');
+  expect(markdown).toContain('"ndc": "9"');
+  expect(markdown).not.toContain("PRIVATE_SENTINEL");
+});
+
+it("limits legacy headings and conditions to each tool's fields without adding defaults", async () => {
+  const { sessions, session_id, log } = await fixture();
+  const extra = "PRIVATE_SENTINEL";
+  for (const entry of [
+    savedEntry("jp_lit_search", { source: extra, keyword: extra }),
+    savedEntry("jp_lit_search_fulltext", { keyword: "保存された語", token: extra, query: extra }),
+    savedEntry("jp_lit_enrich_record", { title: "照合対象", doi: null, authors: [extra, { token: extra }] }),
+    savedEntry("jp_lit_record_ndl_browser_search", {
+      query: "画面の語", token: extra, filters: { raw_labels: [], token: extra }, items: []
+    }),
+    savedEntry("legacy_tool", { query: extra, source: extra, key: extra })
+  ]) await sessions.appendEntry(entry, session_id);
+  const { markdown } = await log();
+  expect(markdown).toContain("保存された語");
+  expect(markdown).toContain("照合対象");
+  expect(markdown).toContain("画面の語");
+  expect(markdown).not.toContain('"size"');
+  expect(markdown).not.toContain(extra);
+});
+
 it("coexists with the default export and regenerates without changing saved data", async () => {
   const { dir, session_id, exportTool, log } = await fixture();
   const sessionPath = path.join(getSessionsRoot(dir), `${session_id}.json`);

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createKakenClient } from "../src/sources/kaken/client.js";
+import { UpstreamHttpError } from "../src/lib/http.js";
+import { InvalidXmlError } from "../src/lib/xml.js";
 
 const SEARCH_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <grantAwards>
@@ -105,6 +107,69 @@ const SEARCH_XML_WITH_LOCALIZED_SUMMARIES = `<?xml version="1.0" encoding="UTF-8
 </grantAwards>`;
 
 describe("kaken client", () => {
+  const input = { query: "IIIF", limit: 2, page: 1, detail_limit: 2, include_outputs: false };
+
+  it("詳細取得先は設定したベースと課題番号から決め、別の参照先に追従しない", async () => {
+    const xml = SEARCH_XML.replace("https://kaken.nii.ac.jp/grant/", "https://other.example/ja/grant/");
+    const details: Array<[string, RequestRedirect | undefined]> = [];
+    const client = createKakenClient({
+      appId: "test-app",
+      fetcher: async (url, init) => {
+        if (new URL(url).pathname.includes("/opensearch")) return { text: xml, contentType: "application/xml" };
+        details.push([String(url), init?.redirect]);
+        return { text: DETAIL_HTML, contentType: "text/html" };
+      }
+    });
+    const result = await client.searchProjects({ ...input, limit: 1 });
+    const expected = "https://kaken.nii.ac.jp/ja/grant/KAKENHI-PROJECT-19K20626/";
+    expect(result.items[0].url).toBe(expected);
+    expect(details).toEqual([[expected, "error"]]);
+  });
+
+  it.each([401, 403, 429])("詳細取得で HTTP %i を受けたら残りの課題は検索結果だけを返す", async status => {
+    let details = 0;
+    const client = createKakenClient({
+      appId: "test-app",
+      fetcher: async url => {
+        if (new URL(url).pathname.includes("/opensearch")) return { text: SEARCH_XML, contentType: "application/xml" };
+        details++;
+        throw new UpstreamHttpError(status, "blocked");
+      }
+    });
+    const result = await client.searchProjects(input);
+    expect(details).toBe(1);
+    expect(result.items.map(item => item.report_pdf_status)).toEqual(["fetch_failed", "not_checked"]);
+  });
+
+  it.each(["<error>failed</error>", "<grantAwards/>", "<grantAwards><totalResults>?</totalResults></grantAwards>",
+    "<grantAwards><totalResults>0</totalResults><grantAward/></grantAwards>",
+    "<grantAwards><totalResults>1</totalResults></grantAwards>",
+    SEARCH_XML.replace("<totalResults>2", "<totalResults>0"),
+    SEARCH_XML.replace(/<grantAward [^>]+>/, "<grantAward>")])("不完全な検索応答を正常として保存しない %#", async text => {
+    const client = createKakenClient({
+      appId: "test-app", fetcher: async () => ({ text, contentType: "application/xml" })
+    });
+    await expect(client.searchProjects({...input, detail_limit: 0})).rejects.toThrow(InvalidXmlError);
+  });
+
+  it("正常な0件を受理する", async () => {
+    const client = createKakenClient({
+      appId: "test-app", fetcher: async () => ({
+        text: "<grantAwards><totalResults>0</totalResults></grantAwards>", contentType: "application/xml"
+      })
+    });
+    await expect(client.searchProjects(input)).resolves.toMatchObject({total: 0, items: []});
+  });
+
+  it("最終ページを超えた正常な空応答は総件数を保つ", async () => {
+    const client = createKakenClient({
+      appId: "test-app", fetcher: async () => ({
+        text: "<grantAwards><totalResults>2</totalResults></grantAwards>", contentType: "application/xml"
+      })
+    });
+    await expect(client.searchProjects({...input, page: 2})).resolves.toMatchObject({total: 2, items: []});
+  });
+
   it("OpenSearch XML と詳細 HTML を軽量な研究課題ヒントに正規化する", async () => {
     const fetcher = vi.fn(async (url: URL) => {
       if (url.pathname.includes("/opensearch")) {

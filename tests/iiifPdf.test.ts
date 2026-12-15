@@ -95,6 +95,32 @@ test("supports a public Presentation 3 manifest marked as public domain",async()
   expect(r.code,r.error).toBe(0);
   expect(calls).toEqual([base,service+"/full/320,/0/default.jpg"]);
 });
+test.each(["missing","other-mark"])("NDL requires its own PDM access statement: %s",async problem=>{
+  const m=manifest();
+  Object.assign(m,{rights:pdm});
+  if(problem==="missing")m.metadata.pop();
+  else m.metadata[1].value=pdm;
+  fixture(m);
+  expect((await run()).ok).toBe(false);
+  expect(calls).toEqual([manifest_url]);
+});
+test.each(["second-painting","mixed-bodies","rotated","quality","unresolved-page"])("does not silently replace a Presentation 3 painting: %s",async problem=>{
+  const base="https://archive.example/item";
+  const service=base+"/image";
+  const target=base+"/1";
+  const image={type:"Image",id:service+"/full/max/0/default.jpg",service:[{id:service,type:"ImageService3",profile:"level1"}]};
+  const text={type:"TextualBody",value:"別の内容"};
+  if(problem==="rotated")image.id=service+"/full/max/90/default.jpg";
+  if(problem==="quality")image.id=service+"/full/max/0/gray.jpg";
+  const items:unknown[]=[{type:"Annotation",motivation:"painting",target,
+    body:problem==="mixed-bodies" ? [image,text] : image}];
+  if(problem==="second-painting")items.push({type:"Annotation",motivation:"painting",target,body:text});
+  const pages:unknown[]=[{type:"AnnotationPage",items}];
+  if(problem==="unresolved-page")pages.push({id:base+"/annotations",type:"AnnotationPage"});
+  fixture({id:base,type:"Manifest",rights:pdm,items:[{id:target,type:"Canvas",width:320,height:480,items:pages}]});
+  expect((await run({manifest_url:base,first_canvas:1,last_canvas:1})).ok).toBe(false);
+  expect(calls).toEqual([base]);
+});
 test.each([{first_canvas:0},{width:0},{width:4097},{image_permission_confirmed:false},
   {first_canvas:2.1},{last_canvas:0},{output_dir:"relative"},{overwrite:true},{image_permission_confirmed:undefined}])(
   "rejects malformed or unconfirmed input %#", extra=>{

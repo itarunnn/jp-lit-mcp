@@ -39,7 +39,7 @@ function checkAccess(raw: Record<string, unknown>, pid: string | null) {
       if (!(field in entry)) continue;
       for (const right of asList(entry[field])) {
         if (typeof right === "string" && publicDomain.test(right)) {
-          if (value === raw) confirmed = true;
+          if (!pid && value === raw) confirmed = true;
         } else if (!(pid && value === raw && field === "license" && typeof right === "string" &&
           /^https:\/\/dl\.ndl\.go\.jp\/ja\/help_iiif(?:#[^?]*)?$/.test(right))) {
           throw new Error("権利表示を確認できません");
@@ -54,7 +54,11 @@ function checkAccess(raw: Record<string, unknown>, pid: string | null) {
       if (!labels.some(l => /access|rights|license|公開範囲|閲覧制限|利用条件|利用制限|著作権|権利/i.test(l))) continue;
       if (!values.length || values.some(v => !publicDomain.test(v)))
         throw new Error("公開範囲または権利表示を確認できません");
-      if (pid && value === raw && labels.includes("Access Restrictions")) confirmed = true;
+      if (pid && value === raw && labels.includes("Access Restrictions")) {
+        if (!values.every(v => v === "PDM"))
+          throw new Error("NDL の公開範囲が PDM ではありません");
+        confirmed = true;
+      }
     }
     for (const child of Object.values(value)) inspect(child, depth + 1);
   }
@@ -72,14 +76,21 @@ export function preparePdfPages(request: PdfRequest, raw: unknown, receipt: Reso
   if (doc.sequences.length !== 1 || request.last_canvas > doc.canvases.length)
     throw new Error("sequenceが単一の資料で、範囲内のコマを指定してください");
 
+  const v2 = doc.presentation_version === "2";
+  const originals = asList(v2 ? asList(m.sequences)[0].canvases : m.items);
   const seen = new Set<string>();
   const pages = doc.canvases.slice(request.first_canvas - 1, request.last_canvas).map(c => {
-    if (doc.presentation_version === "2") {
-      const original = asList(m.sequences)[0].canvases[c.canvas_index_1based - 1];
-      const paintings = asList(original?.images);
-      if (paintings.length !== 1 || paintings[0].motivation !== "sc:painting")
-        throw new Error("全画面の単一paintingを確認できません");
-    }
+    // 正規化で落ちる非画像の painting や複数 body も含めて確認する。
+    const original = originals[c.canvas_index_1based - 1];
+    const paintings = v2 ? asList(original.images) : asList(original.items)
+      .flatMap(page => {
+        if (!Array.isArray(page?.items)) throw new Error("未展開のAnnotationPageがあります");
+        return page.items;
+      })
+      .filter(annotation => asList(annotation.motivation).includes("painting"));
+    if (paintings.length !== 1 || (v2 && paintings[0].motivation !== "sc:painting") ||
+        asList(v2 ? paintings[0].resource : paintings[0].body).length !== 1)
+      throw new Error("全画面の単一paintingを確認できません");
     const image = c.images[0];
     const service = image?.service;
     if (c.images.length !== 1 || image.target !== c.canvas_id || !service ||
@@ -89,7 +100,8 @@ export function preparePdfPages(request: PdfRequest, raw: unknown, receipt: Reso
     const id = service.service_id.replace(/\/$/, "");
     const url = publicHttpsUrl(id);
     if (url.origin !== origin || url.href !== id || /[?#]/.test(id) ||
-        !image.image_id.startsWith(id + "/full/") || /[?#]/.test(image.image_id) ||
+        !image.image_id.startsWith(id + "/") ||
+        !/^\/full\/[^/?#]+\/0\/default\.[a-z0-9]+$/i.test(image.image_id.slice(id.length)) ||
         seen.has(id))
       throw new Error("画像サービスの出典・重複を確認してください");
     if (pid && (!new RegExp("^/api/iiif/"+pid+"/[A-Za-z]?[0-9]+$").test(url.pathname) ||

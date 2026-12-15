@@ -1,5 +1,5 @@
-import { fetchText } from "../../lib/http.js";
-import { parseXml } from "../../lib/xml.js";
+import { fetchText, UpstreamHttpError } from "../../lib/http.js";
+import { InvalidXmlError, parseXml } from "../../lib/xml.js";
 import type {
   SearchKakenProjectsInput,
   SearchKakenProjectsOutput
@@ -100,13 +100,6 @@ function normalizeProjectId(awardNumber: string | null, id: string | null) {
   return raw.replace(/^KAKENHI-PROJECT-/, "");
 }
 
-function normalizeKakenUrl(url: string | null, projectId: string, detailBaseUrl: string) {
-  const fallback = new URL(`KAKENHI-PROJECT-${projectId}/`, detailBaseUrl).toString();
-  const value = url ?? fallback;
-  if (value.includes("/ja/grant/")) return value;
-  return value.replace("https://kaken.nii.ac.jp/grant/", "https://kaken.nii.ac.jp/ja/grant/");
-}
-
 function buildAffiliation(member: Record<string, unknown>) {
   return unique([
     textOf(member.institution),
@@ -165,8 +158,9 @@ function mapGrantAward(
 ): KakenProject {
   const summary = selectLocalizedRecord(grantAward.summary, "ja");
   const projectId = normalizeProjectId(attr(grantAward, "awardNumber"), attr(grantAward, "id"));
-  const urlList = isRecord(grantAward.urlList) ? grantAward.urlList : {};
-  const url = normalizeKakenUrl(textOf(asArray(urlList.url)[0]), projectId, detailBaseUrl);
+  if (!projectId) throw new InvalidXmlError("KAKEN の課題番号を確認できません");
+  // 検索応答に含まれるリンクで、詳細取得先や対象課題が変わるのを防ぐ。
+  const url = new URL(`KAKENHI-PROJECT-${encodeURIComponent(projectId)}/`, detailBaseUrl).toString();
   const title = firstText(summary, "title") ?? projectId;
   const principalInvestigator = findPrincipalInvestigator(summary);
   const keywords = extractKeywords(summary);
@@ -319,18 +313,21 @@ function buildSearchHints(
   };
 }
 
-function parseSearchXml(xml: string, detailBaseUrl: string) {
+function parseSearchXml(xml: string, detailBaseUrl: string, offset: number) {
   const root = parseXml(xml);
   const grantAwards = isRecord(root.grantAwards) ? root.grantAwards : {};
-  const total = Number(textOf(grantAwards.totalResults) ?? "0");
-  const items = asRecordArray(grantAwards.grantAward).map((grantAward) =>
-    mapGrantAward(grantAward, detailBaseUrl)
-  );
+  const reported = textOf(grantAwards.totalResults);
+  const total = Number(reported);
+  if (!reported || !/^\d+$/.test(reported) || !Number.isSafeInteger(total))
+    throw new InvalidXmlError("KAKEN の検索総件数を確認できません");
+  const items = asArray(grantAwards.grantAward).map(grantAward => {
+    if (!isRecord(grantAward)) throw new InvalidXmlError("KAKEN の課題情報を確認できません");
+    return mapGrantAward(grantAward, detailBaseUrl);
+  });
 
-  return {
-    total: Number.isFinite(total) && total >= 0 ? total : items.length,
-    items
-  };
+  if (items.length > Math.max(0, total - offset) || (offset < total && !items.length))
+    throw new InvalidXmlError("KAKEN の検索総件数と取得範囲が一致しません");
+  return { total, items };
 }
 
 function normalizeResultWindow(limit: number) {
@@ -371,25 +368,27 @@ export function createKakenClient(options: KakenClientOptions = {}) {
       }
 
       const payload = await fetcher(buildSearchUrl(searchUrl, appId, input));
-      const parsed = parseSearchXml(payload.text, detailBaseUrl);
+      const parsed = parseSearchXml(payload.text, detailBaseUrl, (input.page - 1) * input.limit);
       const limited = parsed.items.slice(0, input.limit);
       const detailLimit = Math.min(input.detail_limit, limited.length);
       const items: KakenProject[] = [];
+      let blocked = false;
 
       for (const [index, project] of limited.entries()) {
-        if (index >= detailLimit) {
+        if (index >= detailLimit || blocked) {
           items.push({
             ...project,
-            detail_omitted_reason: "detail_limit_exceeded",
+            detail_omitted_reason: index >= detailLimit ? "detail_limit_exceeded" : "fetch_failed",
             report_pdf_status: "not_checked"
           });
           continue;
         }
 
         try {
-          const detail = await fetcher(new URL(project.url));
+          const detail = await fetcher(new URL(project.url), { redirect: "error" });
           items.push(applyDetail(project, detail.text, input.include_outputs));
-        } catch {
+        } catch (error) {
+          blocked = error instanceof UpstreamHttpError && [401, 403, 429].includes(error.status);
           items.push({
             ...project,
             detail_fetched: false,

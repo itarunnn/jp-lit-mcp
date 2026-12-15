@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -57,6 +58,15 @@ function collectEffectivePackageFiles(packageJson: PackageJson) {
       ].flatMap(collectPackagePath)
     )
   );
+}
+
+// 実際の非公開経路をテストにも置かず、公開 IIIF 以外の API 参照を検出する。
+function hasNonPublicNdlApi(text: string) {
+  return /dl[.]ndl[.]go[.]jp\/api\/(?!iiif\/)/i.test(text.replace(/\\([./])/g, "$1"));
+}
+
+function nonPublicNdlFiles(files: string[]) {
+  return files.filter(file => hasNonPublicNdlApi(readFileSync(file, "utf8")));
 }
 
 function collectSchemaPropertyNames(schema: JsonSchemaNode | undefined): string[] {
@@ -135,6 +145,30 @@ describe("npm package distribution", () => {
     );
   });
 
+  it("公開 IIIF と許可外の API 参照を区別する", () => {
+    const host = "https://dl.ndl.go.jp";
+    const example = host + "/api/example-only/";
+    expect(hasNonPublicNdlApi(example)).toBe(true);
+    expect(hasNonPublicNdlApi(example.replaceAll("/", "\\/"))).toBe(true);
+    expect(hasNonPublicNdlApi(host + "/api/iiif/123/manifest.json")).toBe(false);
+  });
+
+  it.runIf(existsSync(".git"))("Git 管理下のテストや資料も公開境界に含める", () => {
+    const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
+      .split("\0").filter(Boolean);
+    const excluded = files.filter(file => file.startsWith("docs/research/"));
+    expect(excluded).toEqual([]);
+    expect(nonPublicNdlFiles(files)).toEqual([]);
+
+    const tracked = new Set(files);
+    for (const file of files.filter(name => name.endsWith("-handoff.md"))) {
+      const links = readFileSync(file, "utf8").matchAll(/\]\(([^)#:\s]+\.md)(?:#[^)]*)?\)/g);
+      for (const [, target] of links) {
+        expect(tracked.has(path.posix.join(path.posix.dirname(file), target)), file).toBe(true);
+      }
+    }
+  });
+
   it("デジコレ本体内部APIを公開runtime・workflow・package全体から除外する", () => {
     expect(packageJson.files ?? []).not.toContain("docs/research/");
 
@@ -142,20 +176,9 @@ describe("npm package distribution", () => {
       ...collectFiles("src", ".ts"),
       ...collectFiles(".github/workflows", ".yml")
     ];
-    const publicRuntimeText = publicRuntimeFiles
-      .map((file) => readFileSync(file, "utf8"))
-      .join("\n");
-    const internalApiPattern =
-      /dl\.ndl\.go\.jp\/api\/(?:item|fulltext)\/search/;
-
-    expect("dl.ndl.go.jp/api/item/search").toMatch(internalApiPattern);
-    expect("dl.ndl.go.jp/api/fulltext/search").toMatch(internalApiPattern);
-    expect(publicRuntimeText).not.toMatch(internalApiPattern);
+    expect(nonPublicNdlFiles(publicRuntimeFiles)).toEqual([]);
 
     const effectivePackageFiles = collectEffectivePackageFiles(packageJson);
-    const effectivePackageText = effectivePackageFiles
-      .map((file) => readFileSync(file, "utf8"))
-      .join("\n");
     expect(effectivePackageFiles).toEqual(
       expect.arrayContaining([
         "README.md",
@@ -167,7 +190,7 @@ describe("npm package distribution", () => {
         path.join("scripts", "install-skills.sh")
       ])
     );
-    expect(effectivePackageText).not.toMatch(internalApiPattern);
+    expect(nonPublicNdlFiles(effectivePackageFiles)).toEqual([]);
   });
 
   it("browser観測記録toolはbrowser runtimeとcredential・binary・path入力を公開しない", async () => {
