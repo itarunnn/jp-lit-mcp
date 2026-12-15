@@ -8,6 +8,18 @@ IIIF比較画面は[Mirador](https://github.com/ProjectMirador/mirador)4.2.6の�
 
 NDL古典籍OCR-Liteは利用者が任意に導入する外部engineです。code・重みの許諾は[上流のCC BY 4.0](https://github.com/ndl-lab/ndlkotenocr-lite)を参照してください。このpackageはengine・重みを同梱せず、ローカル呼び出し用のadapterを提供します。原出力にはengineとモデルのhashを残します。
 
+## 0.20.0の依存監査
+
+2026-12-15に `npm audit` で報告されたパッケージはcritical 1件、high 2件、moderate 3件です。`npm audit --omit=dev` ではcritical 1件、high 1件、moderate 3件でした。0.19.2の依存から版を変更したパッケージはなく、PDF出力で追加した依存は報告対象に含まれていません。
+
+| 重要度 | パッケージと固定版 |
+| --- | --- |
+| critical | cross-spawn 7.0.6 |
+| high | Zod 3.25.76、DOMPurify 3.4.17（開発依存） |
+| moderate | @hono/node-server 2.1.5、Hono 4.13.12、fast-xml-parser 5.10.1 |
+
+`npm ls cross-spawn --omit=dev` でMCP SDK 1.32.2からの依存を確認しました。Windowsでのプロセス起動に関する[報告1](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)、[報告2](https://github.com/advisories/GHSA-m6qr-m48x-3xhh)、[報告3](https://github.com/advisories/GHSA-w3gc-668g-rf8f)を優先し、利用箇所と修正版への更新時の互換性を確認する作業が残っています。
+
 ## 0.19.2の依存監査
 
 2026-11-16の公開前監査では、依存lockを0.19.1から維持した状態で、high 1件・moderate 2件・low 3件（影響package数）が報告されました。今回の文書・Skill更新に伴う依存の追加・更新はありません。
