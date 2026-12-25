@@ -714,3 +714,35 @@ describe("createCiniiResearchAdapter", () => {
     });
   });
 });
+
+it("CiNii の型付き DOI を正規化し CRID を保ち、競合時は単一 DOI を決めない", async () => {
+  const { mapCiniiResearchSearchEntry: map } = await import("../src/sources/ciniiResearch/mapSearch.js");
+  const entry = { "@id": "https://cir.nii.ac.jp/crid/12345", "dc:identifier": [
+    { "@type": "cir:NAID", "@value": "10.1234/no" },
+    { "@type": "cir:DOI", "@value": "https://doi.org/10.1234/ABC" },
+    { "@type": "cir:DOI", "@value": "broken" }
+  ] };
+  expect(map(entry)).toMatchObject({source_id: "12345", source_metadata: {doi: "10.1234/abc"}});
+  expect(map({"prism:doi": "doi:10.1234/ABC"}).source_metadata?.doi).toBe("10.1234/abc");
+  expect(map({...entry, "prism:doi": "10.1234/abc"}).source_metadata?.doi).toBe("10.1234/abc");
+  const conflict = map({...entry, "prism:doi": "10.1234/other"});
+  expect(conflict.source_metadata?.doi).toBeUndefined();
+  expect(conflict.source_metadata?.doi_candidates).toEqual(["10.1234/other", "10.1234/abc"]);
+  expect(map({"dc:identifier": entry["dc:identifier"][0]}).source_metadata?.doi).toBeUndefined();
+});
+
+it("同一CRIDの統合時に別検索のDOIが競合すれば自動照合を保留する", async () => {
+  const {mapCiniiResearchSearchEntry} = await import("../src/sources/ciniiResearch/mapSearch.js");
+  const {mergeSameSourceRecordItems} = await import("../src/lib/candidateResultAdapters.js");
+  const entry = (doi:string, other?:string) => ({
+    tool:"jp_lit_search" as const, item:mapCiniiResearchSearchEntry({
+      "@id":"https://cir.nii.ac.jp/crid/98765","prism:doi":doi,
+      "dc:identifier":other ? [{"@type":"cir:DOI","@value":other}] : []
+    })
+  });
+  for (const next of [entry("10.1234/b"), entry("10.1234/a","10.1234/b")]) {
+    const merged = mergeSameSourceRecordItems([entry("10.1234/a"), next]);
+    expect(merged.source_metadata?.doi).toBeUndefined();
+    expect(merged.source_metadata?.doi_candidates).toEqual(["10.1234/a","10.1234/b"]);
+  }
+});

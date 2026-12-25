@@ -171,7 +171,7 @@ description: >-
 レファ協・リサーチ・ナビで参考図書・専門索引・有料 DB が示唆された場合は、`参考書誌・有料DBの次アクション` に確認先・検索語案・今回未確認であることを残す。該当がない場合は `なし（今回の調査前情報収集では示唆なし）` と書く。
 
 ## 調査方法の保存
-
+v0.21.0 以降で検索を繰り返した経緯や候補の変化を確認する場合は `jp_lit_export_session(session_id=SID, profile="history", format="json")` を使う。前回の `history_checkpoint` を別に保存していれば指定する。部分成功、キャッシュ利用、中断と返却範囲を確認する。人名の `name_variants` は典拠由来と変換候補を分ける。過去の公開サイトは機密を含まない元URLを1件ずつ `jp_lit_search_warp` に指定し、必要に応じて `near` で保存日順を指定する。本文は公式の保存版で別途確認する。
 `jp_lit_search.search_context` で送信条件・ignored入力・source別件数を確認する。調査方法の保存依頼には `jp_lit_export_session(session_id=SID, profile="methods", format="markdown")` を使い、JSONも選べる。記録単位は検索条件ごとの最新entry。旧contextは未記録のまま扱い、横断totalの重複可能性・全実行履歴未保証・本文確認との区別を説明する。`agent_annotations` は申告として機械観測と分ける。
 
 ## 最終回答前チェック

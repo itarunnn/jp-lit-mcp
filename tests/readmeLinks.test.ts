@@ -324,7 +324,7 @@ describe("README public onboarding", () => {
         .toEqual([]);
     }
 
-    expect(docs.status).toContain("公開ツール 30 種");
+    expect(docs.status).toContain("公開ツール 31 種");
 
     const browserSection = docs.readme.slice(
       docs.readme.indexOf("### NDL デジタルコレクション系の OCR 全文を探す"),

@@ -9,6 +9,7 @@ import {
 import { randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
 
+import { startSearch } from "./searchHistory.js";
 import { getLegacySessionsRoot, getSessionsRoot } from "./paths.js";
 import { replaceFileAtomically } from "./atomicFile.js";
 import type {
@@ -22,6 +23,7 @@ import type {
 } from "./types.js";
 
 export interface SessionStore {
+  startSearch?(sessionId: string, args: Parameters<typeof startSearch>[2]): ReturnType<typeof startSearch>;
   startSession(input: StartSessionInput): Promise<SessionDocument>;
   appendEntry(entry: SessionEntry, sessionId?: string): Promise<SessionDocument>;
   annotateEntry(
@@ -336,6 +338,11 @@ export function createSessionStore(baseDir = process.cwd()): SessionStore {
     },
 
     readById,
+
+    async startSearch(sessionId, args) {
+      await readById(sessionId);
+      return startSearch(baseDir, sessionId, args);
+    },
 
     listAll,
 

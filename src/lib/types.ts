@@ -50,6 +50,7 @@ export type SearchMatchingMode =
 
 export interface SearchInterpretation {
   matching_mode: SearchMatchingMode;
+  matching_basis: "jp_lit_source_interpretation" | "aggregation" | "unknown";
   breadth: SearchBreadth;
 }
 

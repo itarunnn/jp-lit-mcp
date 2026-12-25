@@ -10,7 +10,7 @@
 - [Claude Code](install/claude-code.md)
 - [GitHub CLI で Skills を入れる](install/github-skills.md)
 - [TEIの使い方](tei-reader.md): 万葉集・延喜式でTEIを使う実研究と論文、廣瀬本での読解と文献調査の往復、公開資料とjp-litでの探し方、保存XMLの読解手順
-- [IIIF比較・画像読解](iiif-workbench.md): 複数機関の公開画像を並べ、選択ページ・矩形と原テキストを出典付きでAIへ渡す手順。v0.20.0の任意CLIを使います。
+- [IIIF比較・画像読解](iiif-workbench.md): 複数機関の公開画像を並べ、選択ページ・矩形と原テキストを出典付きでAIへ渡す手順。v0.21.0の任意CLIを使います。
 - [書籍構造の共通基盤](book-structure.md): 位置付きOCRから辞書項目・図版・説明文の候補を保存し、SQLite・TEIから原画像へ戻る手順。図群・部分図の対応と20ページの検証結果もまとめています。
 
 呼び出し例の `SID` は、調査開始時に `jp_lit_start_session` が返す `session_id` です。検索・取得・照合・注釈・exportには同じIDを毎回指定します。通常はAIが調査IDを管理します。以下のtool呼び出しは引数を示す擬似コードなので、直接呼ぶ場合は `SID` を実際のIDに置き換えてください。
@@ -898,6 +898,28 @@ AIへ「この調査の保存先を絶対パスで教えてください」と依
   - 保存された検索方法をMarkdown / JSONへ出す
 - `research_log`
   - 検索概要、今回の確認範囲、調査ログをMarkdownへ出す
+
+### 検索の変化を追う
+
+同じセッションで以前の検索と比較するには、2回目の検索で `force_refresh=true` を指定します。次の例では、まず書誌を検索し、後日その時点の結果を取得します。
+
+```text
+jp_lit_search(session_id=SID, source="cinii_articles", query="遊戯 哲学")
+jp_lit_search(session_id=SID, source="cinii_articles", query="遊戯 哲学", force_refresh=true)
+jp_lit_export_session(session_id=SID, profile="history", format="json")
+```
+
+出力先は `exports/<session_id>.history.json` です。各回の `result_ids` が返却順を、`diff.added` と `diff.removed` が前回の候補との差を示します。上位50件から消えた論文は、掲載順位が下がった可能性もあります。部分成功なら `failed_sources` も確認してください。
+
+返り値の `history_checkpoint` を別の場所に保存しておくと、次回の出力時にその値を同名の引数で渡して、前回までの記録を照合できます。出力ファイルを残すには別の `output_path` を指定します。既存出力の更新には `overwrite=true` を使います。[検索履歴の検証](reference.md#検索履歴の検証)に対象と保存条件をまとめました。
+
+### 過去のウェブサイトを調べる
+
+```text
+jp_lit_search_warp(session_id=SID, url="https://www.ndl.go.jp/", near="2010-03-01", limit=3)
+```
+
+WARP の保存版が指定日に近い順に並びます。`items[].url` で保存版を開き、引用するページの内容と保存日を確認してください。URLごとに保存の有無が異なります。
 
 ### 調査ログをMarkdownで書き出す
 

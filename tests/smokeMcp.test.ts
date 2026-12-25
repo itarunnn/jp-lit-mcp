@@ -244,6 +244,7 @@ describe("smoke-mcp tool manifest", () => {
       "jp_lit_search_kokusho_fulltext",
       "jp_lit_search_kokusho_image_tags",
       "jp_lit_search_pages",
+      "jp_lit_search_warp",
       "jp_lit_start_session",
       "jp_lit_suggest_classification_codes",
       "jp_lit_update_session_trace"
@@ -386,6 +387,7 @@ describe("smoke-mcp tool manifest", () => {
       "jp_lit_get_fulltext",
       "jp_lit_get_text_coordinates",
       "jp_lit_search_pages",
+      "jp_lit_search_warp",
       "jp_lit_search_fulltext",
       "jp_lit_search_illustrations",
       "jp_lit_search_guides_manuals",

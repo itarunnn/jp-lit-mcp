@@ -152,6 +152,7 @@ export function mapCiniiRecordResponseForSource(
       access_note: null
     },
     source_metadata: {
+      ...base.source_metadata,
       publication_name: readCiniiString(publication["prism:publicationName"]),
       publication_publisher: readCiniiString(publication["dc:publisher"]),
       publication_date: readCiniiString(publication["prism:publicationDate"]),

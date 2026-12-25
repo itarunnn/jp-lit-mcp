@@ -50,6 +50,8 @@ import {
   guidesManualsOutputSchema,
   guidesCasesInputSchema,
   guidesCasesOutputSchema,
+  searchWarpInputSchema,
+  searchWarpOutputSchema,
   resolveAuthorityInputSchema,
   resolveAuthorityOutputSchema,
   authorityTermsByClassificationInputSchema,
@@ -127,6 +129,7 @@ import { createJpLitSearchKokushoFulltextTool } from "./tools/jpLitSearchKokusho
 import { createJpLitSearchKokushoImageTagsTool } from "./tools/jpLitSearchKokushoImageTags.js";
 import { createJpLitSearchGuidesManualsTool } from "./tools/jpLitSearchGuidesManuals.js";
 import { createJpLitSearchGuidesCasesTool } from "./tools/jpLitSearchGuidesCases.js";
+import { createJpLitSearchWarpTool } from "./tools/jpLitSearchWarp.js";
 import { createJpLitResolveAuthorityTool } from "./tools/jpLitResolveAuthority.js";
 import { createJpLitFindAuthorityTermsByClassificationTool } from "./tools/jpLitFindAuthorityTermsByClassification.js";
 import { createJpLitSuggestClassificationCodesTool } from "./tools/jpLitSuggestClassificationCodes.js";
@@ -527,9 +530,20 @@ export function createServer(env: ServerEnv = process.env) {
   );
 
   server.registerTool(
+    "jp_lit_search_warp",
+    {
+      description: cachedExternalDescription("国立国会図書館 WARP の公式 TimeMap に公開サイトの元URLを1件指定して保存日と保存版リンクを調べる。near で指定日に近い順を選択できる。本文・ファイルの取得と自動巡回は行わない。URLに個人情報や秘密を含めないこと"),
+      inputSchema: searchWarpInputSchema,
+      outputSchema: searchWarpOutputSchema,
+      annotations: CACHED_EXTERNAL_ANNOTATIONS
+    },
+    createJpLitSearchWarpTool(cache, sessions)
+  );
+
+  server.registerTool(
     "jp_lit_resolve_authority",
     {
-      description: cachedExternalDescription("Web NDL Authorities で人名・団体名・件名などの典拠候補を確認し、別名義や安全な検索ヒントを返す。文献検索 source ではなく検索語展開・名義確認の補助 tool。分類記号から件名候補を探す場合は jp_lit_find_authority_terms_by_classification、実際の文献検索は jp_lit_search を使う"),
+      description: cachedExternalDescription("Web NDL Authorities で人名・団体名・件名などの典拠候補を確認し、別名義や人名表記の根拠付き検索候補 name_variants を返す。文献検索 source ではなく検索語展開・名義確認の補助 tool。分類記号から件名候補を探す場合は jp_lit_find_authority_terms_by_classification、実際の文献検索は jp_lit_search を使う"),
       inputSchema: resolveAuthorityInputSchema,
       outputSchema: resolveAuthorityOutputSchema,
       annotations: CACHED_EXTERNAL_ANNOTATIONS
@@ -663,7 +677,7 @@ export function createServer(env: ServerEnv = process.env) {
   server.registerTool(
     "jp_lit_export_session",
     {
-      description: "export/write file。session_id で明示した調査セッションを MCPサーバーの作業ディレクトリ（cwd）内の exports/ または output_path に書き出す。既定は Markdown の full_log。検索概要、今回の確認範囲、調査ログを読む場合は profile=research_log を使う。session は読み取るだけで変更しない。cache 一覧や再抽出結果だけを書き出す場合は jp_lit_export_view を使う",
+      description: "export/write file。session_id で明示した調査セッションを MCPサーバーの作業ディレクトリ（cwd）内の exports/ または output_path に書き出す。既定は Markdown の full_log。検索概要、今回の確認範囲、調査ログを読む場合は profile=research_log を使う。検索の反復・失敗・ID差分には profile=history と format=json を使う。session は読み取るだけで変更しない。cache 一覧や再抽出結果だけを書き出す場合は jp_lit_export_view を使う",
       inputSchema: exportSessionInputToolSchema,
       outputSchema: exportSessionOutputSchema,
       annotations: LOCAL_WRITE_ANNOTATIONS

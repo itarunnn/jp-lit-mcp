@@ -15,6 +15,7 @@ export function createJpLitExportSessionTool(
     const session = await sessionStore.readById(parsed.session_id);
     const exported = await exporter.exportSession({
       session,
+      checkpoint: parsed.history_checkpoint,
       format: parsed.format,
       profile: parsed.profile,
       outputPath: parsed.output_path,
@@ -28,6 +29,7 @@ export function createJpLitExportSessionTool(
       format: parsed.format,
       profile: parsed.profile,
       path: exported.path,
+      ...(exported.checkpoint !== undefined ? {history_checkpoint:exported.checkpoint} : {}),
       exported_at: new Date().toISOString(),
       item_count: exported.itemCount,
       ...(exported.searchCount !== undefined ? {search_count: exported.searchCount} : {})

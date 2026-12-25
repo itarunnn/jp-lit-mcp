@@ -1,3 +1,4 @@
+import { normalizeDoi } from "../externalWork/matching.js";
 import { summarizeSearchTotal } from "../../lib/searchContext.js";
 import { normalizeIssuedAt } from "../../lib/date.js";
 import type { SearchItem, SourceName } from "../../lib/types.js";
@@ -149,6 +150,19 @@ function toCiniiSource(source: SourceName): SearchItem["source"] {
   return "cinii_articles";
 }
 
+function doiMetadata(record: JsonRecord) {
+  const values = (value: unknown): unknown[] => Array.isArray(value) ? value : [value];
+  const candidates = [...values(record["prism:doi"])];
+  for (const value of values(record["dc:identifier"])) {
+    const id = asRecord(value);
+    if (id?.["@type"] === "cir:DOI") candidates.push(id["@value"]);
+  }
+  const dois = [...new Set(candidates.map(value => normalizeDoi(readString(value)))
+    .filter((doi): doi is string => !!doi && /^10\.\d{4,9}\/[^\s\x00-\x1f]+$/u.test(doi)))];
+  if (!dois.length) return {};
+  return { source_metadata: dois.length === 1 ? { doi: dois[0] } : { doi_candidates: dois } };
+}
+
 export function mapCiniiResearchSearchEntry(
   entry: unknown,
   source: SourceName = "cinii_articles"
@@ -166,6 +180,7 @@ export function mapCiniiResearchSearchEntry(
   return {
     source: toCiniiSource(source),
     source_id: readCrid(record),
+    ...doiMetadata(record),
     title:
       readString(record.title) ??
       readString(record["dc:title"]) ??

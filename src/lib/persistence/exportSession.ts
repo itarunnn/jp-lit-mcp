@@ -1,3 +1,4 @@
+import { searchHistory } from "./searchHistory.js";
 import { buildSearchMethodsManifest, renderSearchMethodsMarkdown } from "./searchMethods.js";
 import path from "node:path";
 
@@ -20,11 +21,12 @@ export interface SessionExporter {
     session: SessionDocument;
     format: ExportSessionInput["format"];
     profile: ExportSessionInput["profile"];
+    checkpoint?: string;
     outputPath?: string;
     allowExternalPath: boolean;
     overwrite: boolean;
     includeUnselected: boolean;
-  }): Promise<{ path: string; itemCount: number; searchCount?: number }>;
+  }): Promise<{ path: string; itemCount: number; searchCount?: number; checkpoint?: string | null }>;
 }
 
 function defaultExportPath(
@@ -404,6 +406,7 @@ export function createSessionExporter(
       session,
       format,
       profile,
+      checkpoint,
       outputPath,
       allowExternalPath,
       overwrite,
@@ -416,6 +419,13 @@ export function createSessionExporter(
         outputPath: outputPath ?? defaultExportPath(baseDir, session.session_id, profile, format),
         allowExternalPath
       });
+      if (profile === "history") {
+        if (format !== "json") throw new Error("history profile supports json only");
+        const history = await searchHistory(baseDir, session.session_id, checkpoint);
+        await writeExportFile(target, JSON.stringify(history, null, 2), overwrite, {baseDir, allowExternalPath});
+        const itemCount = history.executions.reduce((n, e) => n + ("result_ids" in e ? e.result_ids?.length ?? 0 : 0), 0);
+        return {path: target, itemCount, searchCount:history.executions.length, checkpoint:history.checkpoint};
+      }
       if (profile === "research_log") {
         const { markdown, itemCount, searchCount } = await renderResearchLogMarkdown(session, cache);
         await writeExportFile(target, markdown, overwrite, { baseDir, allowExternalPath });

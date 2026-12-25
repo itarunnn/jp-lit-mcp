@@ -30,6 +30,8 @@
 
 ## マッピング方針
 
+- DOI は `dc:identifier` の `cir:DOI` と `prism:doi` から取得する。正規化後に一意なら `source_metadata.doi`、複数なら `source_metadata.doi_candidates` に格納する。CRID は引き続き `source_id` に使う。
+
 - `source_id`
   - `@id` URL 末尾の CRID を使う
 - `title`

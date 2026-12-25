@@ -211,6 +211,8 @@ const sourceSearchErrorSchema = z.object({
 });
 
 const searchInterpretationSchema = z.object({
+  matching_basis: z.enum(["jp_lit_source_interpretation", "aggregation", "unknown"]).optional()
+    .describe("検索方式の説明の根拠。jp_lit_source_interpretation は jp-lit の解釈、aggregation は横断集約、unknown は未確認。個別の一致箇所は示さない。"),
   matching_mode: z.enum([
     "metadata_conjunction",
     "aggregated_cross_source",
@@ -1080,14 +1082,16 @@ export const updateSessionTraceOutputSchema = z.object({
   next_action_count: z.number().int().nonnegative()
 });
 
-const exportSessionProfileSchema = z.enum(["full_log", "selected", "unselected", "methods", "research_log"]);
+const exportSessionProfileSchema = z.enum(["full_log", "selected", "unselected", "methods", "research_log", "history"]);
 
 export const exportSessionInputToolSchema = z.object({
+  history_checkpoint: z.string().regex(/^[1-9][0-9]{0,9}:[0-9a-f]{64}$/).optional()
+    .describe("history 出力の過去の検証値。指定時は同じ位置までの履歴が一致した場合だけ出力する。"),
   session_id: sessionIdInputFieldSchema.describe("書き出す調査セッションID。"),
   format: z.enum(["markdown", "json", "csl-json"]).default("markdown").describe("出力形式。markdown は人間向け、json は完全な構造化ログ、csl-json は文献管理向け。"),
   profile: exportSessionProfileSchema
     .default("full_log")
-    .describe("書き出す範囲。full_log はセッション全体、selected は選別済み候補、unselected は未選別候補、methods は保存された検索方法（markdown/json）、research_log は検索概要・確認範囲・調査ログ（markdown）。"),
+    .describe("書き出す範囲。full_log はセッション全体、selected は選別済み候補、unselected は未選別候補、methods は保存された検索方法（markdown/json）、research_log は検索概要・確認範囲・調査ログ（markdown）、history は実行別の検索履歴（json）。"),
   output_path: z.string().trim().min(1).optional().describe("出力先ファイルパス。未指定なら MCPサーバーの作業ディレクトリ（cwd）内の exports/ に自動生成する。"),
   allow_external_path: z.boolean().default(false).describe("true の場合のみ MCPサーバーの作業ディレクトリ（cwd）内の exports/ 外への書き出しを許可する。"),
   overwrite: z.boolean().default(false).describe("true の場合のみ既存ファイルの上書きを許可する。"),
@@ -1095,6 +1099,12 @@ export const exportSessionInputToolSchema = z.object({
 });
 
 export const exportSessionInputSchema = exportSessionInputToolSchema.refine(
+  input => !input.history_checkpoint || input.profile === "history",
+  {message:"history_checkpoint requires history profile", path:["history_checkpoint"]}
+).refine(
+  input => input.profile !== "history" || input.format === "json",
+  {message:"history profile supports json only", path:["format"]}
+).refine(
   input => input.profile !== "methods" || input.format !== "csl-json",
   {message: "methods profile supports markdown or json", path: ["format"]}
 ).refine(
@@ -1103,6 +1113,7 @@ export const exportSessionInputSchema = exportSessionInputToolSchema.refine(
 );
 
 export const exportSessionOutputSchema = z.object({
+  history_checkpoint: z.string().nullable().optional(),
   session_id: z.string(),
   format: z.enum(["markdown", "json", "csl-json"]),
   profile: exportSessionProfileSchema,
@@ -1786,6 +1797,12 @@ const authorityLinkedTermSchema = z.object({
 });
 
 const authorityItemSchema = z.object({
+  name_variants: z.array(z.object({
+    term: z.string(),
+    basis: z.enum(["preferred", "linked_name", "reading", "romanized", "alternate",
+      "kana_conversion", "romanization_variant", "kanji_variant"]),
+    authority_uri: z.string().nullable()
+  })).optional().describe("人名の検索候補。変換形は同一人物の証拠に使わない。"),
   authority_uri: z.string(),
   id: z.string().nullable(),
   type: authorityTypeSchema,
@@ -2018,3 +2035,28 @@ export type RefineResultsInput = z.infer<typeof refineResultsInputSchema>;
 export type RefineResultsOutput = z.infer<typeof refineResultsOutputSchema>;
 export type SearchKakenProjectsInput = z.infer<typeof searchKakenProjectsInputSchema>;
 export type SearchKakenProjectsOutput = z.infer<typeof searchKakenProjectsOutputSchema>;
+
+export const searchWarpInputSchema = z.object({
+  session_id: sessionIdInputFieldSchema,
+  url: z.string().trim().max(2048).url().refine(raw => {
+    if (!/^https?:\/\/[^/?#@]+(?:\/[^?#]*)?$/iu.test(raw) || /[\\\s\x00-\x1f]/u.test(raw)) return false;
+    try {
+      const parsed = new URL(raw);
+      return !parsed.port && !parsed.username && !parsed.password &&
+        parsed.hostname.length <= 253 && /\.[a-z]{2,}$/i.test(parsed.hostname) &&
+        parsed.hostname.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)) &&
+        !/\.(?:localhost|local|internal|lan)$/i.test(parsed.hostname);
+    } catch { return false; }
+  }, "クエリ・認証情報・フラグメントのない公開HTTP(S) URLを指定してください。")
+    .transform(raw => new URL(raw).href).describe("WARP に照会する公開サイトの元URL。クエリや認証情報を含めない。"),
+  near: z.string().date().optional().describe("YYYY-MM-DD の UTC 0時に近い順にする。省略時は新しい順。"),
+  limit: z.number().int().min(1).max(100).default(20).describe("返却する保存版の上限。既定20、最大100。"),
+  force_refresh: forceRefreshFieldSchema
+});
+
+export const searchWarpOutputSchema = z.object({
+  url: z.string(), near: z.string().nullable(), total: z.number().int().nonnegative(),
+  first: z.string(), last: z.string(),
+  items: z.array(z.object({source_id:z.string(), captured_at:z.string(), url:z.string()})),
+  cache: toolCacheSchema.optional()
+});

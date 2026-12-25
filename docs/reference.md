@@ -191,6 +191,7 @@ source 未指定の横断検索は、1 source 以上が応答すれば成功分�
 
 | フィールド | 説明 |
 | ---------- | ---- |
+| `interpretation.matching_basis` | 検索方式の説明の根拠。CiNii の `jp_lit_source_interpretation` は jp-lit が書誌の AND 検索として読む目安。取得時の `search_context.sources[].request.matching_mode` は照合方式の確認が取れず `unknown` の場合がある。個別資料の一致箇所は別途確認する。横断時は `aggregation`、根拠未確認は `unknown` |
 | `interpretation.matching_mode` | 検索結果の読み方。CiNii 系は `metadata_conjunction`、横断検索は `aggregated_cross_source` |
 | `interpretation.breadth` | `none` / `narrow` / `broad` / `very_broad` |
 | `diagnostics[]` | 0 件、ローマ字 query、広すぎる結果などの machine-readable warning |
@@ -623,6 +624,14 @@ output item は `source="ndl_digital"`、`source_id="R100000039-I<PID>"` へ正�
 
 上流検索語には Illustration API の `keyword2vec` を使います。`q-contents` や `graphictag` は検索パラメータとして採用せず、図版種別を確認する場合は返却後の `graphictags[].tagname` を見ます。
 
+### jp_lit_search_warp
+
+国立国会図書館の [WARP 公式ヘルプ第7章](https://warp.ndl.go.jp/info/help)に基づき、公開サイトの元URLを1件だけ TimeMap で照会します。`session_id` と `url` が必須です。標準ポートの HTTP(S) ドメイン名を使い、認証情報、クエリ、フラグメント、機密情報を含むURLは渡さないでください。
+
+- `near` は YYYY-MM-DD（UTC 0時）。近い順、同距離なら古い順です。省略時は新しい順です。`limit` は1〜100、既定20。再照会は `force_refresh=true` です。
+- `total` は取得した TimeMap の保存時点数、`first` と `last` は最古と最新の保存日時です。`items` は各保存版の `captured_at`（UTC）、`source_id`（元URL内での14桁の保存時点）、`url`（公式リンク）を持ちます。
+- 1プロセス内で直列実行し、通信終了後に3秒以上間隔を空けます。本文の上限は2 MiB、待ち時間は20秒です。応答の拒否や転送、不正な保存リンクはエラーとして扱い、保存ページの本文は取得しません。
+
 ### 典拠・分類補助
 
 #### `jp_lit_resolve_authority`
@@ -635,6 +644,8 @@ Web NDL Authorities を使って、人名・団体名・件名などの典拠候
 | `type` | string | `all` | `person` / `corporate` / `subject` / `uniform_title` / `genre` / `all` |
 | `limit` | number | `5` | 最大 20 |
 | `force_refresh` | boolean | `false` | `true` でキャッシュを無視して upstream 再検索 |
+
+人名の `items[].name_variants` は各典拠について検索候補を最大64件返します。`term` は検索語、`authority_uri` は根拠となる典拠、`basis` は由来です。典拠由来の標目・別名義・読み・ローマ字・別表記は順に `preferred`、`linked_name`、`reading`、`romanized`、`alternate` です。かな変換、ローマ字の長音記号省略・姓名の順序変更、対応表による漢字一字の置換は `kana_conversion`、`romanization_variant`、`kanji_variant` です。同姓同名の人物の同定には著作や活動年代も確認してください。
 
 人名・団体名では、同一人物・同一団体の別名義を `same_identity_names` に入れます。色川武大のように筆名が別典拠としてリンクされている場合、`阿佐田, 哲也` などは `same_identity_names[].relation="pseudonym"` として返ります。
 
@@ -741,7 +752,8 @@ jp_lit_search(session_id=SID, source=cinii_books, query="近代日本文学", fi
 | ---- | -- | ---- | ---- |
 | `session_id` | string | 必須 | 新形式 `YYYY-MM-DD-HHMMSS-<8桁hex>`。旧 `YYYY-MM-DD-HHMMSS` も受理 |
 | `format` | string | `markdown` | `markdown` / `json` / `csl-json` |
-| `profile` | string | `full_log` | `full_log` / `selected` / `unselected` / `methods` / `research_log` |
+| `profile` | string | `full_log` | `full_log` / `selected` / `unselected` / `methods` / `research_log` / `history` |
+| `history_checkpoint` | string | なし | history 専用。以前の出力で保管した検証値 |
 | `output_path` | string | 自動 | 出力先 |
 | `allow_external_path` | boolean | false | `exports/` 外へ出力する場合に明示的にtrueを指定する |
 | `overwrite` | boolean | false | 出力先の既存ファイルを上書きする場合に明示的にtrueを指定する |
@@ -1192,3 +1204,12 @@ sourceごとの `outcome` はcompleted/failed/unknown、`total_basis` はsource_
 `SessionEntry.method_snapshot` は任意fieldで、`observed_at`（session利用時）、`result_saved_at`（cache取得結果の保存時）、`cache_hit`、`total`、`returned_count`、`context` を保持します。旧cacheのcontextはnullのまま保存します。既存cache identity・session ID・total・items・旧export profileは維持します。
 
 v0.16.0の追加記録は `jp_lit_search` を対象とします。既存の検索の既定source・limit・page・部分成功、他のcached tool、TEI readerの契約を維持します。sessionの同一tool・同一cache keyのentry更新でも `selected_items`、`notes`、`trace` は保全されます。`full_log` のJSONには任意の `method_snapshot` も含まれるため、利用側は追加fieldを許容してください。
+
+### 検索履歴の検証
+
+`jp_lit_export_session` の `profile="history"` は `format="json"` 専用です。v0.21.0以降に入力検査を通って共通の検索処理に入った `jp_lit_search` と外部DB検索系の `jp_lit_search_*`、典拠検索 `jp_lit_resolve_authority`・`jp_lit_find_authority_terms_by_classification` が対象です。キャッシュ内検索、手動観察、単一資料の取得、旧版での実行は含みません。
+
+- `executions` は開始順です。各回に `invocation_id`、実行版、入力、開始日時、終了記録がある場合は終了日時、キャッシュ利用、結果保存日時、総件数、返却順のID列を記録します。`completed`、`partial`、`failed`、`unfinished` は成功、部分成功、失敗、終了記録なし（処理中または中断）です。総件数は各ツールの応答値です。書誌検索では `context` に取得時の版や件数の根拠も保存します。
+- `search_count` は開始記録数、`item_count` は返却列の延べ要素数です。識別できない項目は null です。`diff` は同一のツール・キャッシュキーで直前に結果を得た回と比較します。追加・消失は返却IDの集合、`order_changed` は両方にあるIDの初出順を比較します。比較できない場合は null です。
+- 履歴は `.cache/jp-lit-mcp/history/<session_id>/` に実行ごとに開始・終了の2ファイルを連番で保存します。ハードリンクが利用できる書込み可能な作業先が必要です。履歴の保存や検証に失敗するとエラーで停止します。自動削除は行いません。検索語、入力条件やURLも残ります。
+- 出力時には連番と SHA-256 の連鎖を確認します。返り値の `history_checkpoint`（JSON 内は `checkpoint`）は「記録数:末尾のハッシュ」で、記録がないときは null です。以前の値を別保管して次回の `history_checkpoint` に指定すると、以後の追記を許容しつつ当時の末尾まで照合します。検証値なしでは末尾の切り詰めを判別できません。検証対象はローカルの記録で、提供元の内容や検索結果の再現性は別に確認します。

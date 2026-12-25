@@ -21,6 +21,7 @@ export const CACHED_TOOL_NAMES = [
   "jp_lit_search_kokusho_fulltext",
   "jp_lit_search_kokusho_image_tags",
   "jp_lit_search_pages",
+  "jp_lit_search_warp",
   "jp_lit_suggest_classification_codes"
 ] as const;
 

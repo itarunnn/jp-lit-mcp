@@ -886,7 +886,7 @@ describe("jp-lit-research skill guide", () => {
       "`source_metadata.next_digital_library.available`"
     );
     expect(reference).toContain("独立して確認してください");
-    expect(projectStatus).toContain("公開ツール 30 種");
+    expect(projectStatus).toContain("公開ツール 31 種");
     expect(projectStatus).toContain("fresh `npm test`");
   });
 });

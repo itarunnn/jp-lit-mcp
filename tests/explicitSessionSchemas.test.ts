@@ -22,6 +22,7 @@ import {
   searchKokushoFulltextInputSchema,
   searchKokushoImageTagsInputSchema,
   searchPagesInputSchema,
+  searchWarpInputSchema,
   suggestClassificationCodesInputSchema,
   textCoordinatesInputSchema,
   updateSessionTraceInputSchema
@@ -36,6 +37,7 @@ const cases: Array<{
   schema: ZodTypeAny;
   input: Record<string, unknown>;
 }> = [
+  { name: "jp_lit_search_warp", schema: searchWarpInputSchema, input: {url:"https://www.ndl.go.jp/"} },
   { name: "jp_lit_search", schema: searchInputSchema, input: { query: "遊び" } },
   {
     name: "jp_lit_get_record",

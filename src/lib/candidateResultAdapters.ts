@@ -1,3 +1,4 @@
+import { normalizeDoi } from "../sources/externalWork/matching.js";
 import { normalizeIssuedAt } from "./date.js";
 import { InvalidRequestError, NotFoundError } from "./errors.js";
 import {
@@ -304,6 +305,20 @@ function mergeSourceMetadata(entries: CandidateItemWithTool[]) {
       );
     } else if (values.length > 0) {
       merged[key] = values[0];
+    }
+  }
+
+  // 同じ CRID でも取得回によって DOI が異なるときは自動照合を保留する。
+  if (entries[0]?.item.source.startsWith("cinii_")) {
+    const values = entries.flatMap(({item}) => {
+      const metadata = item.source_metadata;
+      return [metadata?.doi, ...(Array.isArray(metadata?.doi_candidates) ? metadata.doi_candidates : [])];
+    });
+    const dois = new Set(values.map(value => typeof value === "string" ? normalizeDoi(value) : null)
+      .filter((value): value is string => !!value));
+    if (dois.size > 1) {
+      delete merged.doi;
+      merged.doi_candidates = [...dois].sort();
     }
   }
 

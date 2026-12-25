@@ -41,6 +41,7 @@ const browserContentLabel = {
 };
 
 const routes: Readonly<Record<string, { name: string; source?: string; fields?: ZodRawShape }>> = {
+  jp_lit_search_warp: { name: "WARP TimeMap API", source: "warp", fields: schemas.searchWarpInputSchema.shape },
   jp_lit_search: { name: "書誌検索 API" },
   jp_lit_record_ndl_browser_search: { name: "デジコレ公式画面（手動観察）", source: "ndl_digital", fields: schemas.recordNdlBrowserSearchInputSchema.innerType().shape },
   jp_lit_search_fulltext: { name: "次世代デジタルライブラリー API", source: "ndl_digital", fields: schemas.searchFulltextInputSchema.shape },
@@ -256,6 +257,8 @@ function renderOperation(
       entry.tool === "jp_lit_search_illustrations") {
     total = asCount(raw?.hit ?? raw?.total);
     fetched = arrayCount(raw?.list ?? (entry.tool === "jp_lit_search_pages" ? raw?.results : undefined));
+  } else if (entry.tool === "jp_lit_search_warp") {
+    fetched = asCount(response?.total);
   } else if (entry.tool === "jp_lit_search_kokusho_fulltext") {
     fetched = asCount(raw?.upstream_total); // 取得配列の長さ。APIが報告した総件数とは区別する。
   } else if (entry.tool === "jp_lit_search_guides_cases" || entry.tool === "jp_lit_search_guides_manuals") {

@@ -76,6 +76,14 @@ describe("jp_lit_resolve_authority", () => {
 
     const result = await tool({ query: "色川武大", type: "person", limit: 5 });
 
+    const variants = result.structuredContent.items[0].name_variants;
+    expect(variants).toEqual(expect.arrayContaining([
+      expect.objectContaining({term:"阿佐田哲也", basis:"linked_name", authority_uri:"https://id.ndl.go.jp/auth/ndlna/00001930"}),
+      expect.objectContaining({term:"いろかわたけひろ", basis:"kana_conversion"}),
+      expect.objectContaining({term:"Takehiro Irokawa", basis:"romanization_variant"})
+    ]));
+    const cached = await tool({query:"色川武大", type:"person", limit:5});
+    expect(cached.structuredContent.items[0].name_variants).toEqual(variants);
     expect(client.resolve).toHaveBeenCalledWith({
       query: "色川武大",
       type: "person",
@@ -89,4 +97,24 @@ describe("jp_lit_resolve_authority", () => {
       "阿佐田哲也"
     ]);
   });
+});
+
+it("同姓の人物を典拠ごとに分けて異体字を展開し団体は対象外とする", async () => {
+  const items = ["person", "person", "corporate"].map((type, i) => ({
+    type, label: i === 0 ? "齋藤, 太郎, 1970-" : "斎藤, 花子",
+    label_romanized: i === 0 ? "Saitō, Tarō, 1970-" : null, label_reading: null,
+    authority_uri: "urn:person:" + i, id: null, variant_labels: [], same_identity_names: [],
+    broader_terms: [], narrower_terms: [], related_terms: [], source_metadata: {}
+  }));
+  const baseDir = await createTempDir();
+  const client = {resolve: vi.fn().mockResolvedValue({query:"齋藤", type:"all", total:3, limit:5, items,
+    search_hints:{preferred_terms:[],variant_terms:[],same_identity_terms:[],reference_terms:[],caution:""}})};
+  const tool = createJpLitResolveAuthorityTool(client, createFileCache(baseDir), createSessionStore(baseDir));
+  const result = (await tool({query:"齋藤"})).structuredContent.items;
+  expect(result[0].name_variants).toContainEqual(expect.objectContaining({
+    term:"斎藤太郎", basis:"kanji_variant", authority_uri:"urn:person:0"
+  }));
+  expect(result[0].name_variants?.map(v => v.term)).toContain("Taro Saito");
+  expect(JSON.stringify(result[1])).not.toContain("太郎");
+  expect(result[2].name_variants).toBeUndefined();
 });

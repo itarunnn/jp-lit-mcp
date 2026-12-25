@@ -9,7 +9,7 @@ const requestedSchema = searchInputToolSchema.omit({
   force_refresh: true
 }).partial();
 
-function safeContext(value: unknown): SearchContext | null {
+export function safeContext(value: unknown): SearchContext | null {
   const parsed = searchContextSchema.safeParse(value);
   if (!parsed.success)
     return null;

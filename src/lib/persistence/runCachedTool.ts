@@ -1,3 +1,4 @@
+import { recordsSearch } from "./searchHistory.js";
 import { createCacheKey, normalizeCacheInput } from "./cacheKeys.js";
 import type { FileCache } from "./fileCache.js";
 import type { SessionStore } from "./sessionStore.js";
@@ -20,7 +21,26 @@ interface RunCachedToolOptions<T> {
   }) => SessionEntry;
 }
 
-export async function runCachedTool<T>({
+export async function runCachedTool<T>(options: RunCachedToolOptions<T>) {
+  const {tool, sessions, sessionId} = options;
+  if (!recordsSearch(tool) || !sessions.startSearch) return execute(options);
+
+  const input = normalizeCacheInput(options.input);
+  const search = await sessions.startSearch(sessionId, {
+    tool, input, cache_key: createCacheKey(tool, input), force_refresh: options.bypassCache ?? false
+  });
+  let result;
+  try {
+    result = await execute(options);
+  } catch (error) {
+    await search.finish(null, error);
+    throw error;
+  }
+  await search.finish(result);
+  return result;
+}
+
+async function execute<T>({
   tool,
   input,
   sessionId,

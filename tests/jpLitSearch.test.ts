@@ -428,6 +428,7 @@ describe("createSearchService", () => {
       },
       interpretation: {
         matching_mode: "unknown",
+        matching_basis: "unknown",
         breadth: "narrow"
       },
       cache: {
@@ -561,7 +562,8 @@ describe("createSearchService", () => {
       getRecord: async () => null
     };
     const service = createSearchService([ndlSearchAdapter]);
-    const tool = createJpLitSearchTool(service);
+    const baseDir = await createTempDir();
+    const tool = createJpLitSearchTool(service, createFileCache(baseDir), createSessionStore(baseDir));
 
     const result = await tool({ query: "夏目漱石" });
 
@@ -817,6 +819,7 @@ describe("createSearchService", () => {
 
     expect(result.structuredContent.interpretation).toEqual({
       matching_mode: "metadata_conjunction",
+      matching_basis: "jp_lit_source_interpretation",
       breadth: "none"
     });
     expect(result.structuredContent.diagnostics).toEqual([

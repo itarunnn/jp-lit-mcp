@@ -1,3 +1,4 @@
+import { withNameVariants } from "../lib/nameVariants.js";
 import { createFileCache } from "../lib/persistence/fileCache.js";
 import type { FileCache } from "../lib/persistence/fileCache.js";
 import { runCachedTool } from "../lib/persistence/runCachedTool.js";
@@ -32,6 +33,7 @@ export function createJpLitResolveAuthorityTool(
       withToolCache(result.structuredContent as Record<string, unknown>, result)
     );
 
+    structuredContent.items = structuredContent.items.map(withNameVariants);
     return {
       content: [{ type: "text" as const, text: JSON.stringify(structuredContent, null, 2) }],
       structuredContent

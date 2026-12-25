@@ -174,12 +174,14 @@ PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 PREFIX xl: <http://www.w3.org/2008/05/skos-xl#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX dcndl: <http://ndl.go.jp/dcndl/terms/>
-SELECT ?authority ?label ?type ?altLabel ?pseudonymName ?pseudonymNameLabel ?realName ?realNameLabel ?broader ?broaderLabel ?narrower ?narrowerLabel ?related ?relatedLabel
+SELECT ?authority ?label ?type ?reading ?romanized ?altLabel ?pseudonymName ?pseudonymNameLabel ?realName ?realNameLabel ?broader ?broaderLabel ?narrower ?narrowerLabel ?related ?relatedLabel
 WHERE {
   ?authority rdfs:label ?label ;
              skos:inScheme ?type .
   FILTER(${candidateFilters})
   ${typeFilter}
+  OPTIONAL { ?authority xl:prefLabel/dcndl:transcription ?reading . FILTER(LANGMATCHES(LANG(?reading), "ja-Kana")) }
+  OPTIONAL { ?authority xl:prefLabel/dcndl:transcription ?romanized . FILTER(LANGMATCHES(LANG(?romanized), "ja-Latn")) }
   OPTIONAL { ?authority xl:altLabel ?alt . ?alt xl:literalForm ?altLabel . }
   OPTIONAL { ?authority dcndl:pseudonym ?pseudonymName . ?pseudonymName rdfs:label ?pseudonymNameLabel . }
   OPTIONAL { ?authority dcndl:realName ?realName . ?realName rdfs:label ?realNameLabel . }
@@ -345,6 +347,8 @@ export function createNdlAuthoritiesClient(options: NdlAuthoritiesClientOptions 
             source_metadata: {}
           };
 
+        item.label_reading ??= bindingValue(binding, "reading");
+        item.label_romanized ??= bindingValue(binding, "romanized");
         const altLabel = bindingValue(binding, "altLabel");
         if (altLabel && !item.variant_labels.includes(altLabel)) {
           item.variant_labels.push(altLabel);

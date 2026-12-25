@@ -111,6 +111,7 @@ function readFirstString(...values: unknown[]): string | null {
 
 function itemDoiCandidates(item: RefineItem) {
   const metadata = asRecord(item.source_metadata);
+  if (item.source.startsWith("cinii_") && Array.isArray(metadata?.doi_candidates) && metadata.doi_candidates.length > 1) return [];
   const identifiers = asRecord(metadata?.identifiers);
   return [
     readFirstString(metadata?.doi, metadata?.DOI),

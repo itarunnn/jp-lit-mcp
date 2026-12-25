@@ -39,8 +39,11 @@ export function buildSearchInterpretation(input: {
   source: SourceName | null;
   total: number;
 }): SearchInterpretation {
+  const mode = matchingModeForSource(input.source);
   return {
-    matching_mode: matchingModeForSource(input.source),
+    matching_mode: mode,
+    matching_basis: mode === "metadata_conjunction" ? "jp_lit_source_interpretation"
+      : mode === "aggregated_cross_source" ? "aggregation" : "unknown",
     breadth: classifySearchBreadth(input.total)
   };
 }

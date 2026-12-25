@@ -1,6 +1,6 @@
 {
   "name": "jp-lit-mcp",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": false,
   "license": "MIT",
   "type": "module",
@@ -41,6 +41,7 @@
     "docs/releases/v0.19.1.md",
     "docs/releases/v0.19.2.md",
     "docs/releases/v0.20.0.md",
+    "docs/releases/v0.21.0.md",
     "packages/tei-reader/.python-version",
     "packages/tei-reader/pyproject.toml",
     "packages/tei-reader/uv.lock",

@@ -13,6 +13,8 @@ const IROKAWA_SPARQL_JSON = {
         authority: { type: "uri", value: "https://id.ndl.go.jp/auth/ndlna/00020172" },
         label: { type: "literal", value: "色川, 武大, 1929-1989" },
         type: { type: "uri", value: "http://id.ndl.go.jp/auth#personalNames" },
+        reading: {type: "literal", value: "イロカワ, タケヒロ, 1929-1989"},
+        romanized: {type: "literal", value: "Irokawa, Takehiro, 1929-1989"},
         altLabel: { type: "literal", value: "色川, 武大 (イロカワ, ブダイ)" },
         pseudonymName: { type: "uri", value: "https://id.ndl.go.jp/auth/ndlna/00001930" },
         pseudonymNameLabel: { type: "literal", value: "阿佐田, 哲也, 1929-1989" }
@@ -138,6 +140,8 @@ describe("ndl authorities client", () => {
     const url = fetcher.mock.calls[0][0] as URL;
     const query = url.searchParams.get("query") ?? "";
     expect(query).toContain("色川武大");
+    expect(query).toContain("dcndl:transcription ?reading");
+    expect(query).toContain("dcndl:transcription ?romanized");
     expect(query).toContain('CONTAINS(STR(?label), "色川, 武大")');
   });
 
@@ -151,6 +155,8 @@ describe("ndl authorities client", () => {
       authority_uri: "https://id.ndl.go.jp/auth/ndlna/00020172",
       type: "person",
       label: "色川, 武大, 1929-1989",
+      label_reading: "イロカワ, タケヒロ, 1929-1989",
+      label_romanized: "Irokawa, Takehiro, 1929-1989",
       variant_labels: ["色川, 武大 (イロカワ, ブダイ)"]
     });
     expect(result.search_hints.variant_terms).toEqual(["色川武大"]);
