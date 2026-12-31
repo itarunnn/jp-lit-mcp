@@ -97,6 +97,8 @@ export function renderBookTei(input:BookStructure):string {
 
 export async function exportBookStructure(input:z.input<typeof exportBookRequestSchema>):Promise<StructureExportResult> {
   const r=exportBookRequestSchema.parse(input);
+  if(r.writing_mode && r.format!=="epub")throw Error("writing_modeはEPUB出力で指定してください");
+  const writingMode=r.writing_mode??"vertical-rl";
   const parts=[{structure_path:r.structure_path,expected_sha256:r.expected_sha256},...r.additional_structures];
   const b=await readBookParts(parts,r.output_dir,r.format==="sqlite"||r.format==="epub"?[await bookStructureProject()]:[]);
   const reading=r.format==="epub"||r.format==="markdown";
@@ -106,7 +108,7 @@ export async function exportBookStructure(input:z.input<typeof exportBookRequest
   const output=path.join(r.output_dir,{sqlite:"book.sqlite",tei:"structure.xml",markdown:"book.md",epub:"book.epub"}[r.format]);
   const artifacts:{path:string;sha256:string}[]=[];
   if(r.format==="sqlite")await runBookExport("sqlite",snapshot,output);
-  else if(r.format==="epub"||r.format==="markdown")artifacts.push(...await exportReading(b,r.format,output,r.title,r.author));
+  else if(r.format==="epub"||r.format==="markdown")artifacts.push(...await exportReading(b,r.format,output,r.title,r.author,writingMode));
   else {
     await mkdir(path.join(r.output_dir,"images"));
     for(const [i,p]of b.pages.entries())if(p.image_path){const bytes=await readFile(p.image_path);if(ocrDigest(bytes)!==p.image_sha256)throw Error("保存画像のhashが一致しません");const image=imageName(p,i);await writeFile(path.join(r.output_dir,image),bytes,{flag:"wx"});artifacts.push({path:image,sha256:ocrDigest(bytes)});}
@@ -117,6 +119,7 @@ export async function exportBookStructure(input:z.input<typeof exportBookRequest
   const digest=hash.digest("hex"),provenance=path.join(r.output_dir,"provenance.json");
   const diagnostics=[...b.diagnostics,...b.units.filter(u=>u.kind==="table").map(u=>`table_region_without_cell_structure:${u.unit_id}`)];
   await writeFile(provenance,JSON.stringify({schema_version:"0.1",source_structure_sha256:r.expected_sha256,source_structures:parts,profile:b.profile,inputs:b.inputs,
+    ...(r.format==="epub"?{writing_mode:writingMode}:{}),
     artifacts:[{path:path.basename(output),sha256:digest},...artifacts],diagnostics},null,2)+"\n",{flag:"wx"});
   return {output_path:output,output_sha256:digest,provenance_path:provenance,diagnostics};
 }

@@ -119,9 +119,33 @@ it("uses reviewed text, escapes Markdown, and records missing and unlocated sour
   await expect(exportBookStructure(args)).rejects.toThrow();
 });
 
-it("writes a right-to-left EPUB with local links, a real TOC and no workspace or assumed service",async()=>{
+it.each(["markdown","tei","sqlite"] as const)("rejects EPUB writing mode for %s before writing output",async format=>{
+  const {dir,source}=await setup(),output_dir=path.join(dir,"other");
+  await expect(exportBookStructure({...source,format,writing_mode:"horizontal-tb",output_dir})).rejects.toThrow(/writing_mode.*EPUB/);
+  await expect(readFile(path.join(output_dir,"structure.json"))).rejects.toMatchObject({code:"ENOENT"});
+});
+
+it("keeps one text and source index across distinct horizontal and vertical editions",async()=>{
   const {dir,source}=await setup();
-  const out=await exportBookStructure({...source,format:"epub",title:"雪 & 風",author:"試験者",output_dir:path.join(dir,"epub")});
+  const ids:string[]=[];
+  for(const writing_mode of [undefined,"vertical-rl","horizontal-tb"] as const){
+    const output_dir=path.join(dir,writing_mode??"default");
+    const result=await exportBookStructure({...source,format:"epub",...(writing_mode?{writing_mode}:{}),output_dir});
+    const opf=await readFile(path.join(output_dir,"EPUB","package.opf"),"utf8");
+    ids.push(opf.match(/<dc:identifier[^>]*>([^<]+)</)![1]);
+    expect(JSON.parse(await readFile(result.provenance_path,"utf8")).writing_mode).toBe(writing_mode??"vertical-rl");
+    if(writing_mode)for(const file of ["reading-index.json","EPUB/book.xhtml","EPUB/nav.xhtml","EPUB/source-1.xhtml"]){
+      expect(await readFile(path.join(output_dir,file),"utf8")).toBe(await readFile(path.join(dir,"default",file),"utf8"));
+    }
+  }
+  expect(ids[0]).toEqual(ids[1]);
+  expect(ids[0]).not.toEqual(ids[2]);
+},60000);
+
+it.each([[undefined,"vertical-rl","rtl"],["horizontal-tb","horizontal-tb","ltr"]] as const)(
+  "writes EPUB with writing_mode %s, matching spine and working links",async(writing_mode,cssMode,direction)=>{
+  const {dir,source}=await setup();
+  const out=await exportBookStructure({...source,format:"epub",...(writing_mode?{writing_mode}:{}),title:"雪 & 風",author:"試験者",output_dir:path.join(dir,"epub")});
   const fs=await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
   expect(out.output_sha256).toBe(digest(await fs.readFile(out.output_path)));
   const check=String.raw`import sys,zipfile,xml.etree.ElementTree as ET
@@ -133,10 +157,11 @@ assert z.read('mimetype')==b'application/epub+zip'
 assert not any(s.endswith('.json') for s in z.namelist())
 files={n:ET.fromstring(z.read(n)) for n in z.namelist() if n.endswith(('.xml','.xhtml','.opf'))}
 opf=files['EPUB/package.opf']
-assert opf.find('{*}spine').get('page-progression-direction')=='rtl'
+assert opf.find('{*}spine').get('page-progression-direction')==sys.argv[3]
 assert opf.find('.//{*}title').text=='雪 & 風'
 assert opf.find('.//{*}creator').text=='試験者'
-assert b'vertical-rl' in z.read('EPUB/book.css')
+css=z.read('EPUB/book.css').decode().split('}',1)[0]
+assert 'html {' in css and ' writing-mode: '+sys.argv[2]+';' in css and '-epub-writing-mode: '+sys.argv[2]+';' in css
 assert '第一章' in ''.join(files['EPUB/nav.xhtml'].itertext())
 body=''.join(files['EPUB/book.xhtml'].itertext())
 assert body.count('𠮷')==1 and '<雪>&' in body and '（幕）' in body and '個人送信' not in body
@@ -150,5 +175,5 @@ for n,tree in files.items():
     assert target in z.namelist(),target
     if anchor: assert any(x.get('id')==anchor for x in files[target].iter()),value
 `;
-  await promisify(execFile)("uv",["run","--quiet","--directory",path.resolve("packages/book-structure"),"--frozen","--inexact","python","-X","utf8","-c",check,out.output_path],{windowsHide:true,timeout:60000});
+  await promisify(execFile)("uv",["run","--quiet","--directory",path.resolve("packages/book-structure"),"--frozen","--inexact","python","-X","utf8","-c",check,out.output_path,cssMode,direction],{windowsHide:true,timeout:60000});
 },60000);

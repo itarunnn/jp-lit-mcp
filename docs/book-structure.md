@@ -36,7 +36,7 @@ NDLOCR 2.1の原run内にあるlayout XMLは自動で取り込みます。別保
 
 出力は`structure.json`、`review-queue.tsv`、`provenance.json`、取込時の固定コピー`source-workspace.json`と、原出力を検証した`source/`です。作業用workspaceへTEIを追加して保存した後も、この固定コピーと原OCR・画像を検証して再出力できます。原行・文字範囲・領域・論理単位・関係をそれぞれ保存します。文字範囲はUnicode code pointの半開区間です。画像の位置精度は原OCR・layoutから引き継ぎます。
 
-## 文学作品を構造化して縦書きで読む
+## 文学作品の構造化と読書版の出力
 
 0.22.0 の `literary` は、[ndl-tate-epub](https://github.com/shunsuke-yatabe/ndl-tate-epub) の行配置による判定を参考にした機能です。[許諾と出典](third-party-notices.md)も参照してください。各要求をUTF-8のJSONに保存し、[共通データを作る](#共通データを作る)のコマンドで順に実行します。
 
@@ -86,7 +86,10 @@ NDLOCR 2.1の原run内にあるlayout XMLは自動で取り込みます。別保
 }
 ```
 
-- `epub` は `book.epub` を作ります。縦書き・右綴じで章目次と原頁を収め、図版・表領域があれば原画像から該当箇所を表示します。uv と Python 3.13 系を使います。
+- `epub` は章目次と原頁を収めた `book.epub` を作ります。図版・表領域があれば原画像から該当箇所を表示します。uv と Python 3.13 系を使います。
+  - 上の例は縦書き・右綴じです。明示する場合は `"writing_mode": "vertical-rl"` を指定します。
+  - 横書き・左綴じにするには、`"format": "epub",` の次の行に `"writing_mode": "horizontal-tb",` を追加します。両方作るときは `output_dir` を分けます。
+  - `writing_mode` は EPUB 専用です。本文と目次の組み方向、ページを送る方向が変わります。原画像の向きと OCR の読み順はそのままです。
 - `markdown` は `book.md` と画像参照用のHTML・CSS・画像を作ります。リンクを保つため出力ディレクトリ単位で扱います。原頁の「本文へ」は頁頭、番号は対応する本文を指します。ブラウザから Markdown を開く際のアンカーへの移動は、利用するアプリに依存します。
 - `tei` と `sqlite` は上記の要求から `title` と `author` を外し、それぞれ別の出力先を指定します。原文と訂正の経過や各候補の確認状況を調べる用途に使えます。
 

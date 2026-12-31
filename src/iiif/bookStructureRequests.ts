@@ -15,5 +15,5 @@ export const reviewBookRequestSchema=z.object({structure_path:absolute,expected_
     note:z.string().min(1).max(20000),actor:bookActorSchema,replacement_text:z.string().max(2*1024*1024).optional()}).strict()).min(1).max(1000),
 }).strict();
 export const exportBookRequestSchema=z.object({structure_path:absolute,expected_sha256:hash,format:z.enum(["tei","sqlite","markdown","epub"]),output_dir:absolute,
-  title:id.optional(),author:id.optional(),
+  title:id.optional(),author:id.optional(),writing_mode:z.enum(["vertical-rl","horizontal-tb"]).optional(),
   additional_structures:z.array(z.object({structure_path:absolute,expected_sha256:hash}).strict()).max(249).default([])}).strict();

@@ -15,6 +15,7 @@ Node22以上を使う。v0.17.0から配布する。通常導入はrepo外から
 1. `build_book_structure` に `workspace_path`、同一資料の `text_ids`（1〜4件）、`profile: "literary"` を渡す。`literary_mode` は既定の `auto`、または `prose`・`verse`・`drama`。章名がわかれば文字列配列 `toc_titles` で原行と照合する。分冊には `pages` で全体を通じた頁IDと順序を付ける。
 2. `review-queue.tsv` と診断で判定範囲を確かめ、必要に応じて `review_book_structure` で確認と訂正を記録する。原行と訂正を区別する。
 3. `export_book_structure` に最新の `structure_path` と、`structure_sha256` を `expected_sha256` として渡す。分冊は続く同一資料のパスとハッシュの組を `additional_structures` に昇順で指定する。研究用の `format` は `tei`・`sqlite`、通読用は `markdown`・`epub`。通読用には任意の `title` と `author` を指定できる。EPUB・SQLiteにはuvが必要。
+   - EPUB のみ `writing_mode` を指定できる。縦書き・右綴じは `vertical-rl`（既定）、横書き・左綴じは `horizontal-tb`。両版を作る場合は同じ構造データを使い、`output_dir` を分ける。
 4. `output_path`、診断、通読版の `reading-index.json` を確認する。本文と原画像を照合し、判定候補と実際に確認した箇所を分けて報告する。
 
 ## ページを調べる

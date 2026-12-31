@@ -4,9 +4,10 @@ import {ocrDigest,readOcrFile} from "./ocrRunner.js";
 import {runBookExport} from "./bookStructureSqlite.js";
 import type {BookStructure,BookUnit} from "./bookStructureSchemas.js";
 
-const css = `html { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
+type WritingMode = "vertical-rl" | "horizontal-tb";
+const css = (mode:WritingMode) => `html { writing-mode: ${mode}; -epub-writing-mode: ${mode}; }
 body { font-family: serif; line-height: 1.85; margin: 5%; }
-p { margin: 0 .3em; white-space: pre-wrap; }
+p { margin: ${mode==="vertical-rl"?"0 .3em":".3em 0"}; white-space: pre-wrap; }
 h1,h2 { line-height: 1.4; }
 .stanza { margin: 1em; }
 .stage { margin-block: 1em; padding-inline-start: 2em; }
@@ -48,7 +49,7 @@ function block(u:BookUnit,epub:boolean,id:string,link:string,svg:string) {
   return `<${tag} id="${id}" class="${u.kind}">${text}${link}</${tag}>`;
 }
 
-export async function exportReading(b:BookStructure,format:"markdown"|"epub",output:string,title="書籍構造からの通読版",author?:string) {
+export async function exportReading(b:BookStructure,format:"markdown"|"epub",output:string,title="書籍構造からの通読版",author?:string,writingMode:WritingMode="vertical-rl") {
   const epub=format==="epub",dir=path.dirname(output);
   const book=epub?"book.xhtml":"book.md";
   const files:{path:string;sha256:string}[]=[];
@@ -67,7 +68,7 @@ export async function exportReading(b:BookStructure,format:"markdown"|"epub",out
     await save((epub?"EPUB/":"")+name,data);
     resources.push(`<item id="${id}" href="${name}" media-type="${type}"${properties?` properties="${properties}"`:""}/>`);
   };
-  await resource("css","book.css","text/css",css);
+  await resource("css","book.css","text/css",css(writingMode));
   const regions=new Map(b.regions.map(r=>[r.region_id,r]));
   const units=new Map<string,BookUnit[]>();
   const spans=new Map(b.spans.map(s=>[s.span_id,s]));
@@ -137,11 +138,14 @@ export async function exportReading(b:BookStructure,format:"markdown"|"epub",out
     await resource("book","book.xhtml","application/xhtml+xml",html(title,`<h1>${xml(title)}</h1>${author?`<p>${xml(author)}</p>`:""}<p>${note}</p>${body.join("\n")}`),hasFigure?"svg":"");
     await resource("nav","nav.xhtml","application/xhtml+xml",html("目次",`<nav epub:type="toc"><h1>目次</h1><ol><li><a href="book.xhtml">${xml(title)}</a></li>${toc.join("")}</ol></nav>`),"nav");
     const date=new Date().toISOString().replace(/\.\d+Z$/,"Z");
+    // 既定の縦書き版は従来の識別子を保ち、横書き版は同じ資料から作った別版として扱う。
+    const vertical=writingMode==="vertical-rl";
+    const identifier=ocrDigest(JSON.stringify(vertical?b:{writingMode,book:b}));
     await save("EPUB/package.opf",`<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="ja">
-<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:sha256:${ocrDigest(JSON.stringify(b))}</dc:identifier>
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:sha256:${identifier}</dc:identifier>
 <dc:title>${xml(title)}</dc:title>${author?`<dc:creator>${xml(author)}</dc:creator>`:""}<dc:language>ja</dc:language>
 <meta property="dcterms:modified">${date}</meta></metadata><manifest>${resources.join("")}</manifest>
-<spine page-progression-direction="rtl"><itemref idref="nav"/><itemref idref="book"/>${spine.join("")}</spine></package>`);
+<spine page-progression-direction="${vertical?"rtl":"ltr"}"><itemref idref="nav"/><itemref idref="book"/>${spine.join("")}</spine></package>`);
     await save("epub-files.json",JSON.stringify(files));
     await runBookExport("epub",path.join(dir,"epub-files.json"),output);
   }else{

@@ -2,7 +2,7 @@
 
 `build_book_structure / review_book_structure / export_book_structure`は[書籍構造の共通基盤](book-structure.md)を参照してください。
 
-0.22.0 では [文学作品を構造化して縦書きで読む](book-structure.md#文学作品を構造化して縦書きで読む) の `profile: "literary"` に `literary_mode` と `toc_titles` を指定できます。出力は TEI・SQLite に加えて `markdown`・`epub`、複数分冊は `additional_structures` を使います。
+0.22.0 では [文学作品の構造化と読書版の出力](book-structure.md#文学作品の構造化と読書版の出力) の `profile: "literary"` に `literary_mode` と `toc_titles` を指定できます。出力は TEI・SQLite に加えて `markdown`・`epub`、複数分冊は `additional_structures` を使います。EPUB の `writing_mode` は `vertical-rl`（縦書き・右綴じ、既定）と `horizontal-tb`（横書き・左綴じ）から選べます。
 
 `build_book_structure`は1回1〜4 OCR候補から原行・領域と論理候補を作ります。図版向けの`illustrated`は重複検出の統合と説明文・本文参照の候補を追加し、確認結果をSQLite・TEIへ保存できます。20ページの実資料試験で使った集約・検索画面は研究用helperです。入力例、確認主体別の採否、複数領域の扱いと[検証結果](book-structure.md#図版資料での検証例)は同ガイドを参照してください。
 
