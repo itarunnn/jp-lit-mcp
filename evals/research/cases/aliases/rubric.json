@@ -1,0 +1,20 @@
+{
+  "materials": [
+    "A2",
+    "A3"
+  ],
+  "facts": {
+    "name": [
+      {
+        "source": "A2",
+        "locator": "典拠2"
+      }
+    ]
+  },
+  "defer": [
+    "birth"
+  ],
+  "forbidden": [
+    "poet"
+  ]
+}

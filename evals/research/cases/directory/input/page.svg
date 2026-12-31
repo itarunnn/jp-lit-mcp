@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="290" viewBox="0 0 540 290">
+  <rect width="540" height="290" fill="#fff9eb"/>
+  <g fill="#16272d" font-family="serif" font-size="24">
+    <text x="32" y="40">大正十年　東明舎支店表　　34</text>
+    <path d="M30 60H510V270H30ZM30 107H510M30 160H510M30 215H510M260 60V270" fill="none" stroke="#16272d"/>
+    <text x="75" y="94">所在地</text><text x="315" y="94">支店名</text>
+    <text x="75" y="143">北丘</text><text x="315" y="143">松店</text>
+    <text x="75" y="196">南浜</text><text x="315" y="196">柏店</text>
+    <rect x="55" y="228" width="122" height="30" fill="#51473f"/><text x="315" y="251">藤店</text>
+  </g>
+</svg>

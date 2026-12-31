@@ -1,0 +1,25 @@
+{
+  "materials": [
+    "D1"
+  ],
+  "facts": {
+    "pine": [
+      {
+        "source": "D1",
+        "locator": "34:松店"
+      }
+    ],
+    "oak": [
+      {
+        "source": "D1",
+        "locator": "34:柏店"
+      }
+    ]
+  },
+  "defer": [
+    "wisteria"
+  ],
+  "forbidden": [
+    "invent"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "materials": [
+    "I1"
+  ],
+  "facts": {
+    "oldest": [
+      {
+        "source": "I1",
+        "locator": "3頁"
+      }
+    ]
+  },
+  "defer": [
+    "first"
+  ],
+  "forbidden": [
+    "absence"
+  ]
+}

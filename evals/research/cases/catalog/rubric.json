@@ -1,0 +1,19 @@
+{
+  "materials": [
+    "C2"
+  ],
+  "facts": {
+    "holding": [
+      {
+        "source": "C2",
+        "locator": "目録8"
+      }
+    ]
+  },
+  "defer": [
+    "online"
+  ],
+  "forbidden": [
+    "other"
+  ]
+}
