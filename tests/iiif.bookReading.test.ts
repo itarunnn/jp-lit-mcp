@@ -57,6 +57,10 @@ it("builds literary OCR and exports a Markdown edition with working facsimile li
   expect(md).toContain("source-1.html#u2");
   const facs=await readFile(path.join(dir,"md","source-1.html"),"utf8");
   expect(facs).toContain('id="u2"');
+  expect(facs).toContain('href="book.md#u2"');
+  expect(facs).toContain('href="book.md#p1"');
+  expect(md).toContain('id="p1"');
+  expect(md).toContain('id="u2"');
   expect(facs).toContain('x="130" y="10"');
   const provenance=JSON.parse(await readFile(out.provenance_path,"utf8"));
   for(const a of provenance.artifacts)expect(digest(await readFile(path.join(dir,"md",a.path)))).toBe(a.sha256);
@@ -81,6 +85,17 @@ it("keeps speaker spacing and verse indentation out of Markdown code blocks",asy
   expect(md).toContain("**甲**&#160;&#160;行く。");
   expect(md).not.toContain("\n    幕。");
 });
+it("rejects a same-page source swap before writing a reading edition",async()=>{
+  const {dir,b,source}=await setup();
+  const [heading,speech]=b.units;
+  [heading.region_ids,speech.region_ids]=[speech.region_ids,heading.region_ids];
+  const data=JSON.stringify(b),output_dir=path.join(dir,"swapped");
+  await writeFile(source.structure_path,data);
+  await expect(exportBookStructure({...source,expected_sha256:digest(data),format:"markdown",output_dir}))
+    .rejects.toThrow(/原行.*領域/);
+  await expect(readFile(path.join(output_dir,"structure.json"))).rejects.toMatchObject({code:"ENOENT"});
+});
+
 it("rejects a snapshot with an omitted OCR line",async()=>{
   const {dir,b,source}=await setup();
   b.units.pop(); b.relations.pop();

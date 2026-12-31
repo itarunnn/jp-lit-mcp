@@ -68,7 +68,12 @@ export function parseBookStructure(input: unknown): BookStructure {
     if (r && (r[0] + r[2] > w + 1e-6 || r[1] + r[3] > h + 1e-6)) throw Error("書籍構造の矩形が画像・Canvas外にあります");
   };
   const sequence = new Set<number>();
+  const literaryTexts = new Set<string>();
   for (const p of b.pages) {
+    if (b.profile === "literary" && p.text_id !== null) {
+      if (literaryTexts.has(p.text_id)) throw Error("文学用の分冊でOCR候補が重複しています");
+      literaryTexts.add(p.text_id);
+    }
     if (sequence.has(p.sequence_index)) throw Error("印刷頁の順序が重複しています"); sequence.add(p.sequence_index);
     checkRect(p.canvas_xywh, p.canvas_width, p.canvas_height);
     if (p.coverage === "ready" && [p.canvas_xywh,p.image_path,p.image_sha256,p.image_width,p.image_height,p.text_id].some(v => v === null))
@@ -100,6 +105,14 @@ export function parseBookStructure(input: unknown): BookStructure {
       const text = f.span_ids.map(key => { const s = spans.get(key)!; return Array.from(lines.get(s.line_ref)!.raw_text).slice(...s.range_cp).join(""); }).join("\n");
       if (text !== f.raw_text) throw Error("構造化した原文と元の文字範囲が一致しません");
       if (f.normalized_text !== f.text.normalize("NFC")) throw Error("検索用表記が本文と一致しません");
+    }
+    if (b.profile === "literary" && u.kind !== "figure" && u.kind !== "table") {
+      // 話者と台詞が同じ行を分けて参照する場合、原行の領域は一度だけ対応する。
+      const refs = [...new Set(u.fields.flatMap(f=>f.span_ids.map(id=>spans.get(id)!.line_ref)))];
+      if (refs.length !== u.region_ids.length || u.region_ids.some((id,i)=>{
+        const r = regions.get(id)!;
+        return r.origin !== "ocr_line" || r.line_refs.length !== 1 || r.line_refs[0] !== refs[i];
+      })) throw Error("文学の原行と画像領域が対応していません");
     }
   }
   for (const r of b.relations) { requireRef(r.from_id); requireRef(r.to_id); }

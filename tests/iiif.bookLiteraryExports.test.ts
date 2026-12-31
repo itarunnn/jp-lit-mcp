@@ -59,6 +59,16 @@ it.each([false,true])("orders both TEI text layers by printed sequence when inpu
   expect(xml.lastIndexOf("一頁続き")).toBeLessThan(xml.lastIndexOf("二頁目"));
   expect(xml.indexOf("https://example.org/c1")).toBeLessThan(xml.indexOf("https://example.org/c2"));
 });
+it("rejects repeated OCR candidates across blank parts even with distinct page IDs",async()=>{
+  const {dir,part}=await setup();
+  const a=applyBookProfile(literaryInput([],2)),b=applyBookProfile(literaryInput([],3));
+  b.pages[0].text_id=a.pages[0].text_id;
+  const output_dir=path.join(dir,"duplicate");
+  await expect(exportBookStructure({...await part(a),additional_structures:[await part(b)],format:"tei",output_dir}))
+    .rejects.toThrow(/OCR候補.*重複/);
+  await expect(readFile(path.join(output_dir,"structure.json"))).rejects.toMatchObject({code:"ENOENT"});
+});
+
 it.each(["different","overlap","tampered"])("rejects %s parts before creating output",async mode=>{
   const {dir,first,part}=await setup();
   const b=applyBookProfile(literaryInput([["別の本文",100]],2));

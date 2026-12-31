@@ -50,6 +50,7 @@ function block(u:BookUnit,epub:boolean,id:string,link:string,svg:string) {
 
 export async function exportReading(b:BookStructure,format:"markdown"|"epub",output:string,title="書籍構造からの通読版",author?:string) {
   const epub=format==="epub",dir=path.dirname(output);
+  const book=epub?"book.xhtml":"book.md";
   const files:{path:string;sha256:string}[]=[];
   const resources:string[]=[],spine:string[]=[],toc:string[]=[],body:string[]=[];
   const references:object[]=[];
@@ -104,7 +105,7 @@ export async function exportReading(b:BookStructure,format:"markdown"|"epub",out
     await resource("img"+n,image,png?"image/png":"image/jpeg",bytes);
     const svg=(box:number[],overlay:string)=>`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box.join(" ")}" role="img" aria-label="${xml(pageTitle)}"><title>${xml(pageTitle)}</title><image xlink:href="${image}" width="${p.image_width}" height="${p.image_height}"/>${overlay}</svg>`;
     const overlays:string[]=[],backlinks:string[]=[];
-    body.push(epub?`<p class="page" id="p${n}"><a href="${source}">${xml(pageTitle)}</a></p>`:`[${md(pageTitle)}](${source})\n\n`);
+    body.push(epub?`<p class="page" id="p${n}"><a href="${source}">${xml(pageTitle)}</a></p>`:`<a id="p${n}"></a>\n\n[${md(pageTitle)}](${source})\n\n`);
     for(const u of units.get(p.page_id)??[]){
       const id="u"+(++index);
       const rects=u.region_ids.map(r=>regions.get(r)!).filter(r=>r.image_xywh);
@@ -117,7 +118,7 @@ export async function exportReading(b:BookStructure,format:"markdown"|"epub",out
         const [x,y,w,h]=r.image_xywh!;
         return `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
       }).join("")}</g>`);
-      if(epub)backlinks.push(`<a href="book.xhtml#${id}">${index}</a>`);
+      backlinks.push(`<a href="${book}#${id}">${index}</a>`);
       if(u.kind==="heading"){
         const text=u.fields.map(f=>f.text).join("")||pageTitle;
         toc.push(epub?`<li><a href="book.xhtml#${id}">${xml(text)}</a></li>`:`- [${md(text)}](#${id})`);
@@ -126,7 +127,7 @@ export async function exportReading(b:BookStructure,format:"markdown"|"epub",out
       hasFigure ||= !!figure;
       body.push(block(u,epub,id,link,figure));
     }
-    const back=epub?`<p><a href="book.xhtml#p${n}">本文へ</a>　${backlinks.join(" ")}</p>`:"";
+    const back=`<p><a href="${book}#p${n}">本文へ</a>　${backlinks.join(" ")}</p>`;
     const facs=html(pageTitle,`<h1>${xml(pageTitle)}</h1>${svg([0,0,p.image_width!,p.image_height!],overlays.join(""))}${back}`,true);
     await resource("src"+n,source,"application/xhtml+xml",facs,"svg");
     spine.push(`<itemref idref="src${n}" linear="no"/>`);
