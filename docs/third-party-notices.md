@@ -1,5 +1,35 @@
 # 同梱ビューアの許諾
 
+## 文学作品の組版判定
+
+[ndl-tate-epub](https://github.com/shunsuke-yatabe/ndl-tate-epub) の設計書と実装を参照し、行の向き・字下げ・行末の余白・行間による判定を jp-lit の位置付きOCR向けに実装しました。以下は上流の許諾です。
+
+```text
+MIT License
+
+Copyright (c) 2026 shunsuke-yatabe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## 既存の資料とビューア
+
 書籍構造の開発テストはTEI ConsortiumのP5 4.12.0 Relax NG schemaを使用します。`packages/book-structure/tests/fixtures/`へ原文・出典・hashと[上流の許諾](https://github.com/TEIC/TEI/blob/dev/LICENSE.md)を保持し、BSD-2-Clauseの条件に従います。schemaと開発テストはnpm配布へ含めません。
 
 IIIF比較画面は[Mirador](https://github.com/ProjectMirador/mirador)4.2.6の配布UMD bundleを同梱します。MiradorはApache-2.0です。`dist/iiif/web/vendor/MIRADOR-LICENSE.txt`と`NOTICE.txt`を配布物に含めます。上流bundleの許諾commentを保持し、依存の許諾を`THIRD-PARTY-LICENSES.txt`へ保存します。

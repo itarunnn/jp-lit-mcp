@@ -3,7 +3,8 @@ import { z } from "zod";
 import { bookActorSchema,bookAspectSchema } from "./bookStructureSchemas.js";
 const id=z.string().min(1).max(4096),absolute=id.refine(s=>path.isAbsolute(s),"絶対pathを指定してください"),hash=z.string().regex(/^[a-f0-9]{64}$/);
 export const buildBookRequestSchema=z.object({workspace_path:absolute,text_ids:z.array(id).min(1).max(4),output_dir:absolute,
-  profile:z.enum(["general","dictionary","illustrated"]).default("general"),
+  profile:z.enum(["general","dictionary","illustrated","literary"]).default("general"),
+  literary_mode:z.enum(["auto","prose","verse","drama"]).optional(),
   layout_sources:z.array(z.object({text_id:id,path:absolute,expected_sha256:hash,input_image_sha256:hash}).strict()).max(4).default([]),
   pages:z.array(z.object({text_id:id.nullable(),page_id:id,sequence_index:z.number().int().nonnegative(),printed_label:z.string().max(4096),
     coverage:z.enum(["ready","ocr_failed","not_processed"]),canvas_id:id.optional()}).strict()).max(10000).optional(),

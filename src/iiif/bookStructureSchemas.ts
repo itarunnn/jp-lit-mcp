@@ -24,7 +24,7 @@ export const bookRegionSchema = z.object({ region_id: id, page_id: id,
 const spanSchema = z.object({ span_id: id, line_ref: id, range_cp: z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]) }).strict();
 const fieldSchema = z.object({ field_id: id, role: id, span_ids: refs,
   raw_text: z.string().max(2 * 1024 * 1024), text: z.string().max(2 * 1024 * 1024), normalized_text: z.string().max(2 * 1024 * 1024) }).strict();
-const unitSchema = z.object({ unit_id: id, kind: z.enum(["text", "entry", "sense", "example", "figure", "table", "unknown"]),
+const unitSchema = z.object({ unit_id: id, kind: z.enum(["text", "entry", "sense", "example", "figure", "table", "unknown", "heading", "paragraph", "stanza", "speech", "stage"]),
   region_ids: uniqueRefs, span_ids: uniqueRefs, fields: z.array(fieldSchema).max(10000) }).strict();
 const relationSchema = z.object({ relation_id: id, kind: z.enum(["contains", "precedes", "continues", "caption_of", "refers_to"]),
   from_id: id, to_id: id, reasons: z.array(id).max(100), score: num.nullable(), state: z.literal("candidate") }).strict();
@@ -33,7 +33,7 @@ const reviewSchema = z.object({ review_id: id, subject_id: id, subject_sha256: h
 const revisionSchema = z.object({ revision_id: id, operation: z.enum(["replace_text", "review"]), subject_id: id,
   before_sha256: hash, payload: locator, actor: bookActorSchema, recorded_at: z.string().datetime() }).strict();
 export const bookStructureSchema = z.object({
-  schema_version: z.literal("0.1"), structure_id: id, profile: z.enum(["general", "dictionary", "illustrated"]), workspace_id: id, document_id: id,
+  schema_version: z.literal("0.1"), structure_id: id, profile: z.enum(["general", "dictionary", "illustrated", "literary"]), workspace_id: id, document_id: id,
   inputs: z.array(z.object({ path: id, sha256: hash, role: id }).strict()).max(10000),
   pages: z.array(pageSchema).min(1).max(10000), lines: z.array(lineSchema).max(100000),
   regions: z.array(bookRegionSchema).max(100000), spans: z.array(spanSchema).max(200000), units: z.array(unitSchema).max(100000),
