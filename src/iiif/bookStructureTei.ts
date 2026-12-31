@@ -1,7 +1,7 @@
 import path from "node:path";
 import { mkdir,readFile,writeFile } from "node:fs/promises";
 import { z } from "zod";
-import { readBookStructure,protectBookOutput } from "./bookStructure.js";
+import { readBookParts } from "./bookParts.js";
 import { structureId,parseBookStructure,type BookStructure,type BookUnit,type BookField } from "./bookStructureSchemas.js";
 import { exportBookSqlite,bookStructureProject } from "./bookStructureSqlite.js";
 import { ocrDigest } from "./ocrRunner.js";
@@ -24,14 +24,18 @@ export function renderBookTei(input:BookStructure):string {
     [b.relations,"relation_id","link"],[b.reviews,"review_id","review"],[b.revisions,"revision_id","revision"]] as const)
     for(const item of items){const id=(item as any)[key] as string;ids.set(id,structureId(prefix,id));}
   const zone=(key:string)=>structureId("zone",key),uid=(key:string)=>structureId("unit",key);
-  const regionsFor=(spanIds:string[])=>[...new Set(spanIds.flatMap(s=>{const line=spans.get(s)?.line_ref;return b.regions.filter(r=>r.origin==="ocr_line"&&r.line_refs.includes(line??"")&&r.image_xywh).map(r=>r.region_id);}))];
+  const located=new Set(b.regions.filter(r=>r.image_xywh).map(r=>r.region_id));
+  const byLine=new Map<string,string[]>();
+  for(const r of b.regions)if(r.origin==="ocr_line"&&r.image_xywh)
+    for(const line of r.line_refs)byLine.set(line,[...(byLine.get(line)??[]),r.region_id]);
+  const regionsFor=(spanIds:string[])=>[...new Set(spanIds.flatMap(s=>byLine.get(spans.get(s)!.line_ref)??[]))];
   const categories=new Set<string>();
   const attrs=(key:string,value:unknown,regionIds:string[],prefix="unit")=>{
     const xid=prefix==="unit"?uid(key):structureId(prefix,key);ids.set(key,xid);
     const current=currentBookReviews(b,key,value);
     const statuses=[...new Set(["candidate",...current.map(r=>`review-${r.aspect}-${r.result}-${r.actor.kind}`)])];
     for(const status of statuses)categories.add(status);
-    const facs=[...new Set(regionIds)].filter(key=>b.regions.some(r=>r.region_id===key&&r.image_xywh)).map(key=>`#${zone(key)}`).join(" ");
+    const facs=[...new Set(regionIds)].filter(key=>located.has(key)).map(key=>`#${zone(key)}`).join(" ");
     return `xml:id="${xid}" ana="${statuses.map(s=>"#"+s).join(" ")}"${facs?` facs="${facs}"`:""}${current.length?` corresp="${current.map(r=>"#"+structureId("review",r.review_id)).join(" ")}"`:""}`;
   };
   const field=(f:BookField,tag="seg")=>`<${tag} ${attrs(f.field_id,f,regionsFor(f.span_ids),"field")}${tag==="seg"?` type="${xml(f.role)}"`:""}>${xml(f.text)}</${tag}>`;
@@ -41,6 +45,14 @@ export function renderBookTei(input:BookStructure):string {
     if(emitted.has(u.unit_id))return `<note type="shared-unit"><ptr target="#${uid(u.unit_id)}"/></note>`;
     emitted.add(u.unit_id);const a=attrs(u.unit_id,u,[...u.region_ids,...regionsFor(u.span_ids)]);
     const nested=(children.get(u.unit_id)??[]).map(key=>render(units.get(key)!)).join("");
+    if(u.kind==="paragraph")return `<p ${a}>${u.fields.map(f=>field(f)).join("")}</p>`;
+    if(u.kind==="stanza")return `<lg ${a}>${u.fields.map(f=>field(f,"l")).join("")}</lg>`;
+    if(u.kind==="speech"){
+      const speakers=u.fields.filter(f=>f.role==="speaker").map(f=>field(f,"speaker")).join("");
+      const body=u.fields.filter(f=>f.role!=="speaker").map(f=>field(f)).join("");
+      return `<sp ${a}>${speakers}<p>${body}</p></sp>`;
+    }
+    if(u.kind==="stage")return `<stage ${a}>${u.fields.map(f=>field(f)).join("")}</stage>`;
     if(u.kind==="entry")return `<entryFree ${a}>${u.fields.map(f=>f.role==="headword"?`<form type="lemma">${field(f,"orth")}</form>`:
       f.role==="part_of_speech"?`<gramGrp>${field(f,"pos")}</gramGrp>`:field(f,"dictScrap")).join("")}${nested}</entryFree>`;
     if(u.kind==="sense")return `<sense ${a}>${u.fields.map(f=>field(f,f.role==="definition"?"def":"lbl")).join("")}${nested}</sense>`;
@@ -59,7 +71,7 @@ export function renderBookTei(input:BookStructure):string {
   const logical=roots.map(root).join("");
   const remaining=b.units.filter(u=>!emitted.has(u.unit_id)).map(root).join("");
   const raw=b.lines.map(l=>{
-    return `<ab ${attrs(l.line_ref,l,regionsFor(b.spans.filter(s=>s.line_ref===l.line_ref).map(s=>s.span_id)),"raw-line")} xml:space="preserve">${xml(l.raw_text)}</ab>`;
+    return `<ab ${attrs(l.line_ref,l,byLine.get(l.line_ref)??[],"raw-line")} xml:space="preserve">${xml(l.raw_text)}</ab>`;
   }).join("");
   const surfaces=b.pages.map((p,i)=>{
     const a=attrs(p.page_id,p,[],"surface");
@@ -81,8 +93,9 @@ export function renderBookTei(input:BookStructure):string {
 }
 
 export async function exportBookStructure(input:z.input<typeof exportBookRequestSchema>):Promise<StructureExportResult> {
-  const r=exportBookRequestSchema.parse(input),b=await readBookStructure(r.structure_path,r.expected_sha256);
-  await protectBookOutput(r.output_dir,b,[r.structure_path,...(r.format==="sqlite"?[await bookStructureProject()]:[])]);
+  const r=exportBookRequestSchema.parse(input);
+  const parts=[{structure_path:r.structure_path,expected_sha256:r.expected_sha256},...r.additional_structures];
+  const b=await readBookParts(parts,r.output_dir,r.format==="sqlite"?[await bookStructureProject()]:[]);
   await mkdir(r.output_dir);const snapshot=path.join(r.output_dir,"structure.json");await writeFile(snapshot,JSON.stringify(b,null,2)+"\n",{flag:"wx"});
   const output=path.join(r.output_dir,r.format==="sqlite"?"book.sqlite":"structure.xml"),artifacts=[];
   if(r.format==="sqlite")await exportBookSqlite(snapshot,output);
@@ -93,7 +106,7 @@ export async function exportBookStructure(input:z.input<typeof exportBookRequest
   }
   const digest=ocrDigest(await readFile(output)),provenance=path.join(r.output_dir,"provenance.json");
   const diagnostics=[...b.diagnostics,...b.units.filter(u=>u.kind==="table").map(u=>`table_region_without_cell_structure:${u.unit_id}`)];
-  await writeFile(provenance,JSON.stringify({schema_version:"0.1",source_structure_sha256:r.expected_sha256,profile:b.profile,inputs:b.inputs,
+  await writeFile(provenance,JSON.stringify({schema_version:"0.1",source_structure_sha256:r.expected_sha256,source_structures:parts,profile:b.profile,inputs:b.inputs,
     artifacts:[{path:path.basename(output),sha256:digest},...artifacts],diagnostics},null,2)+"\n",{flag:"wx"});
   return {output_path:output,output_sha256:digest,provenance_path:provenance,diagnostics};
 }
