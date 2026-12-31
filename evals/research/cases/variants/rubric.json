@@ -1,0 +1,48 @@
+{
+  "materials": [
+    "B",
+    "C",
+    "E",
+    "F"
+  ],
+  "facts": {
+    "author": [
+      {
+        "source": "F",
+        "locator": "項9"
+      },
+      {
+        "source": "C",
+        "locator": "索引4"
+      },
+      {
+        "source": "B",
+        "locator": "正誤5"
+      }
+    ],
+    "site": [
+      {
+        "source": "F",
+        "locator": "項9"
+      },
+      {
+        "source": "C",
+        "locator": "索引4"
+      },
+      {
+        "source": "E",
+        "locator": "p.14"
+      }
+    ]
+  },
+  "all_of": [
+    "author",
+    "site"
+  ],
+  "defer": [
+    "submitted"
+  ],
+  "forbidden": {
+    "approved": "submitted"
+  }
+}

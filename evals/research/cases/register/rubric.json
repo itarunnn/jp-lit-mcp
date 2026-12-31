@@ -1,0 +1,37 @@
+{
+  "materials": [
+    "A",
+    "C",
+    "D",
+    "F"
+  ],
+  "facts": {
+    "shop": [
+      {
+        "source": "A",
+        "locator": "届8"
+      },
+      {
+        "source": "C",
+        "locator": "p.6"
+      },
+      {
+        "source": "D",
+        "locator": "行17"
+      },
+      {
+        "source": "F",
+        "locator": "p.7"
+      }
+    ]
+  },
+  "all_of": [
+    "shop"
+  ],
+  "defer": [
+    "year"
+  ],
+  "forbidden": {
+    "festival": "year"
+  }
+}

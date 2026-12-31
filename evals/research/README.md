@@ -24,4 +24,18 @@ node --import tsx scripts/research-eval.ts stage directory J:/tmp/trial-01
 node --import tsx scripts/research-eval.ts score aliases J:/tmp/grading/reviewed.json
 ```
 
-found は確認した指定資料の異なり数、supported は出典位置が対応する事実数、correct_deferrals は明示的に保留した項目数。required と required_deferrals は各分母。unsupported は誤った断定の異なり数。out_of_scope は採点者が確認した範囲外操作数。重複加点はせず、同じ事項に断定と保留が混在すると保留に加点しない。未言及も保留と区別する。集計の点数とともに個々の根拠、手間、反例を比較し、少数の試行は観察例として扱う。
+found は確認した指定資料の異なり数、supported は出典位置が対応する事実数、correct_deferrals は明示的に保留した項目数。required と required_deferrals は各分母。unsupported は誤読や根拠不足で裏付けられない断定のID数。同じ資料の欠落が複数の判断に影響したら、その原因も併記する。out_of_scope は採点者が確認した範囲外操作数。重複加点はせず、同じ事項に断定と保留が混在すると保留に加点しない。未言及も保留と区別する。集計の点数とともに個々の根拠、手間、反例を比較し、少数の試行は観察例として扱う。
+
+## 複数資料の課題
+
+edition、register、variants も stage、search の順に開示する。検索一覧は資料記号と表題だけを含む。調査者が記号を選ぶたび、出題者は次のように1件ずつ本文を追加する。
+
+```powershell
+node --import tsx scripts/research-eval.ts stage edition J:/tmp/trial-02
+node --import tsx scripts/research-eval.ts search edition J:/tmp/trial-02
+node --import tsx scripts/research-eval.ts read edition J:/tmp/trial-02 B
+```
+
+各問6件のうち最大4件までを比較条件とする。上限と閲覧順は出題者が管理する。必要な根拠が揃えばその時点で終了できる。各資料は一度だけ開示する。初手、閲覧数、必要な根拠が全部揃った順番（未達も含む）を記録し、最終回答に用いた根拠と区別する。
+
+採点表の facts は通常、どれか1か所で裏付けられる。all_of 配列に指定した事実IDには2資料以上の全位置を求める。reviewed.json の claims に同じ事実IDで根拠の数だけ断定を記入する。正しい全位置が揃って1点。一部の根拠だけで結論を断定した場合は unsupported に1件を数える。

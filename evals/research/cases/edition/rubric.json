@@ -1,0 +1,39 @@
+{
+  "materials": [
+    "B",
+    "C",
+    "D"
+  ],
+  "facts": {
+    "chapter": [
+      {
+        "source": "B",
+        "locator": "票7"
+      },
+      {
+        "source": "C",
+        "locator": "表2"
+      }
+    ],
+    "scope": [
+      {
+        "source": "B",
+        "locator": "票7"
+      },
+      {
+        "source": "D",
+        "locator": "内訳3"
+      }
+    ]
+  },
+  "all_of": [
+    "chapter",
+    "scope"
+  ],
+  "defer": [
+    "color"
+  ],
+  "forbidden": {
+    "guess": "color"
+  }
+}
