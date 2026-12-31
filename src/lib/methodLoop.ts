@@ -1,0 +1,106 @@
+import { z } from "zod";
+import type { SessionDocument } from "./persistence/types.js";
+
+const label = z.string().trim().min(1).max(120);
+const detail = z.string().trim().min(1).max(800);
+export const methodScope = z.object({
+  project: label, task: label, period: label.optional()
+}).strict();
+
+export const methodDefinition = z.object({
+  condition: detail, action: detail, exception: detail
+}).strict();
+
+const evidence = z.object({ tool: label, cache_key: label, locator: detail }).strict();
+const observation = z.object({
+  id: label, session_id: label, reason: detail, evidence
+}).strict();
+export const methodEvent = z.discriminatedUnion("op", [
+  observation.extend({ op: z.literal("add"), method: methodDefinition }),
+  observation.extend({ op: z.literal("revise"), method: methodDefinition }),
+  observation.extend({ op: z.literal("trial"), outcome: z.enum(["helped","neutral","hurt"]) }),
+  observation.extend({ op: z.literal("retire") })
+]);
+export type MethodEvent = z.infer<typeof methodEvent>;
+type Method = z.infer<typeof methodDefinition>;
+type Status = "candidate" | "testing" | "effective" | "conditional" | "retired";
+export interface MethodState {
+  id: string;
+  version: number;
+  method: Method;
+  origin: {session_id: string; evidence: MethodEvent["evidence"]; reason: string};
+  status: Status;
+  helped: number;
+  neutral: number;
+  hurt: number;
+  trials: string[];
+}
+
+// 実行履歴がない旧ログでも、明示された評価だけから試す手順を取り出す。
+const patterns = {
+  empty: ["検索で候補がない", "長い検索式から条件を一つずつ外し、対象資料の再現を試す", "障害時は検索語の評価を保留する"],
+  noisy: ["無関係な候補が多い", "識別に役立つ語や年代を一つ加えて候補の内訳を比べる", "表記揺れや別の版を落としていないか確認する"],
+  partial: ["資料を一部しか確認できない", "版・収録範囲と本文を開いた位置を照合する", "要約や別版で対象の本文を代用しない"],
+  failed: ["取得に失敗した", "失敗した経路と未確認の範囲を分け、利用可能な別の典拠を探す", "失敗を該当なしと数えない"],
+  reject: ["候補を取り違えた可能性がある", "候補を区別する項目を別の典拠で確認してから採用する", "名称の一致だけでは同定できない"],
+  reading: ["特定の箇所を根拠にする", "主張ごとに資料、位置、読解手段を対応させる", "別の箇所や版へ判断を広げない"]
+} as const;
+
+export function deriveCandidates(session: SessionDocument) {
+  const result: Array<{signal: keyof typeof patterns; method: Method;
+    session_id: string; evidence: MethodEvent["evidence"]}> = [];
+  session.entries.forEach(({trace,tool,cache_key}, index) => {
+    if (!trace) return;
+    const emit = (signal: keyof typeof patterns, field: string) => {
+      const [condition,action,exception] = patterns[signal];
+      result.push({ signal, method:{condition,action,exception}, session_id:session.session_id,
+        evidence:{tool,cache_key,locator:`entries[${index}].trace.${field}`} });
+    };
+    const outcome = trace.search_attempt?.outcome;
+    if (outcome && outcome !== "useful" && Object.hasOwn(patterns,outcome)) emit(outcome,"search_attempt");
+    trace.decisions?.forEach((d,i) => {
+      if (d.kind === "reject") emit("reject",`decisions[${i}]`);
+    });
+    trace.evidence_scope?.forEach((e,i) => {
+      if (e.checked === "fulltext" && e.body_status === "confirmed" &&
+          e.reading?.locator?.trim() && e.reading.finding?.trim()) emit("reading",`evidence_scope[${i}].reading`);
+    });
+  });
+  return result;
+}
+
+// 実績は各版の別セッションでの観察。相反する結果は改訂まで残す。
+export function reduceMethods(events: readonly unknown[]): MethodState[] {
+  const states = new Map<string, MethodState>();
+  for (const raw of events) {
+    const event = methodEvent.parse(raw);
+    const { id, session_id, reason, evidence, op } = event;
+    const prior = states.get(id);
+    if (op === "add" ? prior : !prior || prior.status === "retired") {
+      throw new Error("方法IDの重複、未登録または廃止済みです");
+    }
+    if (op === "add" || op === "revise") {
+      if (prior && JSON.stringify(prior.method) === JSON.stringify(event.method)) {
+        throw new Error("改訂には方法の変更が必要です");
+      }
+      states.set(id, { id, version:(prior?.version ?? 0)+1, method:event.method,
+        origin:{session_id,reason,evidence}, status:"candidate", helped:0, neutral:0, hurt:0, trials:[] });
+    } else if (prior && op === "retire") {
+      prior.status = "retired";
+    } else if (prior && op === "trial") {
+      if (prior.origin.session_id === session_id || prior.trials.includes(session_id)) {
+        throw new Error("この版を別の未評価セッションで試してください");
+      }
+      prior.trials.push(session_id);
+      prior[event.outcome]++;
+      prior.status = prior.neutral || prior.hurt ? "conditional" :
+        prior.helped >= 2 ? "effective" : "testing";
+    }
+  }
+  return [...states.values()];
+}
+
+export function recommendations(states: MethodState[]) {
+  const order: Status[] = ["effective","testing","candidate"];
+  return order.flatMap(status => states.filter(s => s.status === status)).slice(0,3);
+}
