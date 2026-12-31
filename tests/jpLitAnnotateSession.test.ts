@@ -158,7 +158,10 @@ it("読解の位置と実際の確認を要求し、再確認と選別済みの�
   const save = (item: unknown) => annotate({ session_id, ...ref, selected_items, trace:{evidence_scope:[item]} });
   for (const patch of [{reading:{...reading, locator:" "}}, {reading:{...reading,finding:""}},
       {checked:"fulltext_snippet"}, {body_status:"not_checked"}, {evidence_refs:[]},
-      {evidence_refs:[{source:"ndl_digital"}]}, {evidence_refs:[{url:"  "}]}]) {
+      {evidence_refs:[{source:"ndl_digital"}]}, {evidence_refs:[{url:"不明"}]}, {evidence_refs:[{tool:"x",cache_key:"不明"}]},
+      {evidence_refs:[{evidence_type:"agent_web", stability:"ephemeral",discovery_source:"Web",query:"名簿",
+        url:"https://example.org/post",author:"A",published_at:"2026-01-01T01:00:00Z",checked_at:"2026-01-01T02:00:00Z",
+        linked_urls:["https://example.org/a"]}]}]) {
     await expect(save({...check,...patch})).rejects.toThrow();
   }
   await save(check);

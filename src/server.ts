@@ -644,7 +644,7 @@ export function createServer(env: ServerEnv = process.env) {
   server.registerTool(
     "jp_lit_annotate_session",
     {
-      description: "write: session。session_id で明示した調査セッション内で、既存の検索・書誌取得結果に候補ラベルと短いメモ、読解の位置・手段・所見を保存する。未選別結果そのものや cache は変更せず、採否・保留・弱候補などの選別判断だけを追加する。調査全体の目的・未確認事項・次アクションは jp_lit_update_session_trace、単なる履歴検索には jp_lit_find_sessions / jp_lit_list_sessions を使う",
+      description: "write: session。session_id で明示した調査セッション内で、既存の検索・書誌取得結果に候補ラベルと短いメモ、読解の位置・手段・所見を保存する。選別一覧は置き換わるので既存候補も含める。判断と読解の記録は追記する。調査全体の目的・未確認事項・次アクションは jp_lit_update_session_trace、単なる履歴検索には jp_lit_find_sessions / jp_lit_list_sessions を使う",
       inputSchema: annotateSessionInputSchema,
       outputSchema: annotateSessionOutputSchema,
       annotations: LOCAL_WRITE_ANNOTATIONS

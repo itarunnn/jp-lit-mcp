@@ -502,3 +502,47 @@ jp_lit_update_session_trace に残す派生した問いは、資料から新た�
 ```
 
 振り返りでは search_attempt の評価と decisions の採否を結び、どの条件で何が分かったかを残す。提供元が正常に0件を返した検索と、一部のDBだけが応答した検索を分ける。部分成功なら応答したDBの件数と未確認のDBを併記し、未記録の数値を補わない。
+
+正常に0件を確認した例と、一部のDBが停止した例を示す。どちらも選別前の架空の検索で、既存の選別がある場合は一覧を再送する。
+
+```json
+{
+  "session_id": "2027-01-01-090000-12345678",
+  "tool": "jp_lit_search",
+  "cache_key": "sha256-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "selected_items": [],
+  "trace": {
+    "search_attempt": {
+      "source": "ndl_search",
+      "query": "架空の商業年表",
+      "purpose": "旧版の特定",
+      "total": 0,
+      "returned_count": 0,
+      "extracted_count": 0,
+      "outcome": "empty",
+      "next_step": "旧字体でも検索"
+    }
+  }
+}
+```
+
+```json
+{
+  "session_id": "2027-01-01-090000-12345678",
+  "tool": "jp_lit_search",
+  "cache_key": "sha256-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "selected_items": [],
+  "trace": {
+    "search_attempt": {
+      "source": null,
+      "query": "架空の商業年表",
+      "purpose": "旧版の特定",
+      "total": null,
+      "returned_count": 1,
+      "extracted_count": 0,
+      "outcome": "partial",
+      "next_step": "応答したNDLの1件を検討し、停止したCiNiiは後で確認"
+    }
+  }
+}
+```

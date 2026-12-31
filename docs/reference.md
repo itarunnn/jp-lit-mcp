@@ -1,4 +1,4 @@
-﻿# 技術リファレンス
+# 技術リファレンス
 
 このページは、`jp-lit-mcp` の MCP ツール仕様、source、環境変数、保存形式、既知の制約を引くためのリファレンスです。使い始めるための説明は [README](../README.md)、調査依頼の出し方は [使い方ガイド](usage-guide.md) を参照してください。
 
@@ -1218,4 +1218,4 @@ v0.16.0の追加記録は `jp_lit_search` を対象とします。既存の検�
 
 `jp_lit_annotate_session` の `trace.evidence_scope[]` に任意の `reading` を指定できます。method は ocr・page_image・text、locator は実際に読んだコマや頁・欄、finding は所見です。3項目すべてが必要です。checked は fulltext、body_status は confirmed を指定します。記録は読んだ人やエージェントの申告です。selected_items は置き換わるため、既存の選別を残す場合は一覧を含めてください。
 
-`jp_lit_update_session_trace` の `open_questions[]` で kind を derived とすると資料から生まれた問い、unresolved または省略で従来の未確認事項です。open_question_count は合計です。reading と derived には evidence_refs に資料の source と source_id、tool と cache_key、または参照URLのいずれかが必要です。full_log と research_log に反映されます。
+`jp_lit_update_session_trace` の `open_questions[]` で kind を derived とすると資料から生まれた問い、unresolved または省略で従来の未確認事項です。open_question_count は合計です。reading と derived には evidence_refs に資料の source と source_id、tool と cache_key、または参照URLのいずれかが必要です。読解の根拠には速報Web以外の参照を少なくとも一つ含めてください。full_log と research_log に反映されます。

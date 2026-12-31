@@ -211,7 +211,7 @@ it("派生した問いだけは着想の根拠を必須とし、旧形式と合�
   const update = createJpLitUpdateSessionTraceTool(sessions);
   const old = {question:"開店した年は", reason:"名簿に記載なし"};
   const derived = {kind:"derived",question:"町の移動は鉄道と関係するか",reason:"所在地が変化"};
-  for (const evidence_refs of [undefined, [], [{}], [{source_id:"orphan"}]]) {
+  for (const evidence_refs of [undefined, [], [{}], [{source_id:"orphan"}], [{url:"不明"}], [{tool:"x",cache_key:"不明"}]]) {
     await expect(update({session_id,open_questions:[{...derived,evidence_refs}]})).rejects.toThrow();
   }
   const result = await update({session_id,open_questions:[old,{...derived,evidence_refs:[{url:"https://example.org/list"}]}]});

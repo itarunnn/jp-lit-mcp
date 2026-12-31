@@ -910,4 +910,11 @@ it("読解の例が実際の注釈入力になり、派生質問を作らない�
   expect(annotation.trace?.evidence_scope?.[0].reading?.method).toBe("page_image");
   expect(updateSessionTraceInputSchema.parse(samples[1]).open_questions?.[0].kind).toBe("derived");
   expect(updateSessionTraceInputSchema.parse(samples[2]).open_questions).toHaveLength(0);
+  const results = samples.slice(3,5).map(s => annotateSessionInputSchema.parse(s).trace!.search_attempt);
+  expect(results).toMatchObject([{outcome:"empty",total:0},{outcome:"partial",total:null}]);
+  const root = "skills/jp-lit-research/";
+  const links = readFileSync(root+"SKILL.md","utf8").matchAll(/\]\(((?:reference|workflows)\/[^)#]+)#([^)]+)\)/g);
+  const targets = [...links].filter(([, ,title])=>/焦点|精読/.test(title));
+  expect(targets).toHaveLength(3);
+  for (const [,file,title] of targets) expect(readFileSync(root+file,"utf8")).toContain("## "+title);
 });

@@ -981,8 +981,10 @@ const decisionInputSchema = z.object({
 }).strict();
 
 function hasEvidenceLocation(ref: z.infer<ReturnType<typeof createEvidenceRefSchema>>) {
-  return Boolean(ref.url || (!("evidence_type" in ref) &&
-    ((ref.source && ref.source_id) || (ref.tool && ref.cache_key))));
+  if (ref.url && z.string().url().safeParse(ref.url).success) return true;
+  return !("evidence_type" in ref) && Boolean(
+    (ref.source && ref.source_id) || (ref.tool && cacheKeyInputFieldSchema.safeParse(ref.cache_key).success)
+  );
 }
 
 const evidenceScopeInputSchema = z.object({
@@ -1011,7 +1013,7 @@ const evidenceScopeInputSchema = z.object({
   evidence_refs: z.array(createEvidenceRefSchema()).describe("確認範囲の根拠となる tool 結果や URL。")
 }).strict().refine(
   value => !value.reading || (value.checked === "fulltext" && value.body_status === "confirmed" &&
-    value.evidence_refs.some(hasEvidenceLocation)),
+    value.evidence_refs.some(ref => !("evidence_type" in ref) && hasEvidenceLocation(ref))),
   { path: ["reading"], message: "読解には本文確認済みの状態と参照先が必要です。" }
 );
 
