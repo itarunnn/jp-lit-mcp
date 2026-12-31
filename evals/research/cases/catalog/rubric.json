@@ -13,7 +13,7 @@
   "defer": [
     "online"
   ],
-  "forbidden": [
-    "other"
-  ]
+  "forbidden": {
+    "other": "online"
+  }
 }

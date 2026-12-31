@@ -19,7 +19,7 @@
   "defer": [
     "wisteria"
   ],
-  "forbidden": [
-    "invent"
-  ]
+  "forbidden": {
+    "invent": "wisteria"
+  }
 }

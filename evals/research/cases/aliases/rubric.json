@@ -14,7 +14,7 @@
   "defer": [
     "birth"
   ],
-  "forbidden": [
-    "poet"
-  ]
+  "forbidden": {
+    "poet": "birth"
+  }
 }

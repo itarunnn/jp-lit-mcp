@@ -13,7 +13,7 @@
   "defer": [
     "first"
   ],
-  "forbidden": [
-    "absence"
-  ]
+  "forbidden": {
+    "absence": "first"
+  }
 }
