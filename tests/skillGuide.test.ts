@@ -898,3 +898,16 @@ it("documents the methods profile with its observation boundaries", () => {
   expect(skill).toContain("検索条件ごとの最新entry");
   expect(skill).toContain("agent_annotations");
 });
+
+it("読解の例が実際の注釈入力になり、派生質問を作らない場合も登録できる", async () => {
+  const { annotateSessionInputSchema, updateSessionTraceInputSchema } = await import("../src/lib/schemas.js");
+  const guide = readFileSync("skills/jp-lit-research/reference/03-evidence-and-output.md","utf8");
+  const block = guide.split("## 精読と問いの記録例")[1];
+  expect(block).toBeDefined();
+  const samples = [...block.matchAll(/```json\s+([\s\S]*?)```/g)].map(m => JSON.parse(m[1]));
+  const annotation = annotateSessionInputSchema.parse(samples[0]);
+  expect(annotation.selected_items[0].source_id).toBe(annotation.trace?.evidence_scope?.[0].target.source_id);
+  expect(annotation.trace?.evidence_scope?.[0].reading?.method).toBe("page_image");
+  expect(updateSessionTraceInputSchema.parse(samples[1]).open_questions?.[0].kind).toBe("derived");
+  expect(updateSessionTraceInputSchema.parse(samples[2]).open_questions).toHaveLength(0);
+});

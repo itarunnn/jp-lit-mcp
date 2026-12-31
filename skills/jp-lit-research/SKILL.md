@@ -1,8 +1,7 @@
 ---
 name: jp-lit-research
 description: >-
-  日本語人文社会系文献調査スキル。jp-lit MCP サーバーを使って NDL・CiNii・J-STAGE・IRDB・JDCat・NIHU Bridge・国会会議録などを横断検索し、
-  書誌確認・所蔵調査・テーマ文献探索・古語表記ゆれ検索・デジコレ全文OCR・図版検索を行う。
+  日本語人文社会系文献調査スキル。jp-lit MCP サーバーを使って NDL・CiNii・J-STAGE・IRDB・JDCat・NIHU Bridge・国会会議録などを横断検索し、書誌確認・所蔵調査・テーマ文献探索・古語表記ゆれ検索・デジコレ全文OCR・図版検索を行う。
   「文献DBで調べて」「文献DBを始めます」など、文献DB という起動語を明示した文献調査依頼で使用する。
   一度発火したらセッション中は継続して調査を進める。
   SKIP: 「調べて」単体・API ドキュメント調査・Web 検索・一般的な質問への説明。
@@ -38,6 +37,7 @@ description: >-
 - 生の検索結果、OCR payload、`raw` JSON を会話へ大量に貼らない。cache / session を原本とし、会話には要点と判断を残す。
 - cache は検索結果・取得 payload の保管場所であり、調査報告そのものではない。
 - 調査トレース報告 / handoff report は、主エージェントが統合判断するための人間可読な調査報告として扱う。低レベル trace とは分ける。
+- 着手時は [調査の焦点](reference/01-core-workflow.md#調査の焦点を決める) を整理する。抜粋・食い違い・表の対応が結論を左右する場合は [精読](workflows/fulltext-page-lookup.md#結論を左右する箇所の精読) を行い、[読解箇所と派生した問い](reference/03-evidence-and-output.md#精読と問いの記録例) を必要に応じて記録する。
 - 調査目的、source 選択理由、検索試行、採用/保留/除外理由、本文確認範囲、未確認事項、次アクションは `jp_lit_update_session_trace` と `jp_lit_annotate_session.trace` に残す。
 - 取得失敗・アクセス停止・`source_errors` を含む部分成功では、[失敗時の手順](heuristics/failure-modes.md#取得失敗アクセス停止時の手順)を読む。経路・観測日時・応答・判断根拠・未確認範囲・次の行動を残し、検索entryがない場合は同じsessionの `open_questions` / `next_actions` に保存する。
 - 過去調査の棚卸し・一覧・再開候補確認では `jp_lit_list_sessions` を使う。主題・タイトル・メモなど明確な検索語がある場合は `jp_lit_find_sessions` を使う。

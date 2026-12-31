@@ -1213,3 +1213,9 @@ v0.16.0の追加記録は `jp_lit_search` を対象とします。既存の検�
 - `search_count` は開始記録数、`item_count` は返却列の延べ要素数です。識別できない項目は null です。`diff` は同一のツール・キャッシュキーで直前に結果を得た回と比較します。追加・消失は返却IDの集合、`order_changed` は両方にあるIDの初出順を比較します。比較できない場合は null です。
 - 履歴は `.cache/jp-lit-mcp/history/<session_id>/` に実行ごとに開始・終了の2ファイルを連番で保存します。ハードリンクが利用できる書込み可能な作業先が必要です。履歴の保存や検証に失敗するとエラーで停止します。自動削除は行いません。検索語、入力条件やURLも残ります。
 - 出力時には連番と SHA-256 の連鎖を確認します。返り値の `history_checkpoint`（JSON 内は `checkpoint`）は「記録数:末尾のハッシュ」で、記録がないときは null です。以前の値を別保管して次回の `history_checkpoint` に指定すると、以後の追記を許容しつつ当時の末尾まで照合します。検証値なしでは末尾の切り詰めを判別できません。検証対象はローカルの記録で、提供元の内容や検索結果の再現性は別に確認します。
+
+### 読解箇所と資料から生まれた問い
+
+`jp_lit_annotate_session` の `trace.evidence_scope[]` に任意の `reading` を指定できます。method は ocr・page_image・text、locator は実際に読んだコマや頁・欄、finding は所見です。3項目すべてが必要です。checked は fulltext、body_status は confirmed を指定します。記録は読んだ人やエージェントの申告です。selected_items は置き換わるため、既存の選別を残す場合は一覧を含めてください。
+
+`jp_lit_update_session_trace` の `open_questions[]` で kind を derived とすると資料から生まれた問い、unresolved または省略で従来の未確認事項です。open_question_count は合計です。reading と derived には evidence_refs に資料の source と source_id、tool と cache_key、または参照URLのいずれかが必要です。full_log と research_log に反映されます。

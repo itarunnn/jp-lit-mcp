@@ -419,3 +419,86 @@ report 内では、total は検索元が返した総ヒット数、取得件数�
 - `02-source-and-query.md`
 - `04-ephemeral-web-discovery.md`
 - 旧詳細資料: `heuristics/evidence-grading.md`, `heuristics/db-characteristics.md`, `heuristics/clarifying-questions.md`
+
+## 精読と問いの記録例
+
+以下は架空の入力。実際の session_id、tool、cache_key、資料ID、選別一覧に差し替える。jp_lit_annotate_session は selected_items を置き換える。再確認時は既存の選別一覧を含めて送り、evidence_scope には新しい所見だけを追記する。読んだ範囲は locator に絞る。原画像を見た場合は page_image、OCRを読んだ場合は ocr、本文テキストは text を使う。
+
+```json
+{
+  "session_id": "2027-01-01-090000-12345678",
+  "tool": "jp_lit_search",
+  "cache_key": "sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "selected_items": [
+    {
+      "source": "ndl_digital",
+      "source_id": "R100000039-I1234567",
+      "title": "架空商業録",
+      "label": "strong_candidate",
+      "note": null
+    }
+  ],
+  "trace": {
+    "evidence_scope": [
+      {
+        "target": {
+          "source": "ndl_digital",
+          "source_id": "R100000039-I1234567"
+        },
+        "checked": "fulltext",
+        "body_status": "confirmed",
+        "reading": {
+          "method": "page_image",
+          "locator": "12コマ下段",
+          "finding": "欄見出しを追い、推定した開業年を移転年に訂正した。"
+        },
+        "evidence_refs": [
+          {
+            "source": "ndl_digital",
+            "source_id": "R100000039-I1234567"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+jp_lit_update_session_trace に残す派生した問いは、資料から新たに生じた問いに限る。由来と着手方法を添え、元の未確認事項と分ける。次の行動は今回の問いを進める具体的な作業とする。
+
+```json
+{
+  "session_id": "2027-01-01-090000-12345678",
+  "open_questions": [
+    {
+      "kind": "derived",
+      "question": "移転と市場の開設に関係があるか",
+      "reason": "12コマの移転先が市場通り。市史の開設年と突き合わせる。",
+      "evidence_refs": [
+        {
+          "source": "ndl_digital",
+          "source_id": "R100000039-I1234567"
+        }
+      ]
+    }
+  ]
+}
+```
+
+派生した問いがない場合は項目を省ける。例の空配列は追記0件で、保存済みの問いを消さない。
+
+```json
+{
+  "session_id": "2027-01-01-090000-12345678",
+  "open_questions": [],
+  "next_actions": [
+    {
+      "action": "旧版名簿を確認する",
+      "reason": "開業年の記載がない",
+      "priority": "medium"
+    }
+  ]
+}
+```
+
+振り返りでは search_attempt の評価と decisions の採否を結び、どの条件で何が分かったかを残す。提供元が正常に0件を返した検索と、一部のDBだけが応答した検索を分ける。部分成功なら応答したDBの件数と未確認のDBを併記し、未記録の数値を補わない。
