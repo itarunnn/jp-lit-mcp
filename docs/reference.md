@@ -1219,3 +1219,24 @@ v0.16.0の追加記録は `jp_lit_search` を対象とします。既存の検�
 `jp_lit_annotate_session` の `trace.evidence_scope[]` に任意の `reading` を指定できます。method は ocr・page_image・text、locator は実際に読んだコマや頁・欄、finding は所見です。3項目すべてが必要です。checked は fulltext、body_status は confirmed を指定します。記録は読んだ人やエージェントの申告です。selected_items は置き換わるため、既存の選別を残す場合は一覧を含めてください。
 
 `jp_lit_update_session_trace` の `open_questions[]` で kind を derived とすると資料から生まれた問い、unresolved または省略で従来の未確認事項です。open_question_count は合計です。reading と derived には evidence_refs に資料の source と source_id、tool と cache_key、または参照URLのいずれかが必要です。読解の根拠には速報Web以外の参照を少なくとも一つ含めてください。full_log と research_log に反映されます。
+
+## 調査方法の評価と再利用
+
+`jp_lit_review_methods` は調査方法を読む。入力は `mode`、`scope`、任意の `session_id` と `include_history`。mode は methods で有効、off と restricted で読取を省く。scope は利用者が決める project・task と省略可能な period の完全一致。各文字列は1〜120文字。指定したセッションから検索評価（empty、noisy、partial、failed）、却下、位置付き読解をもとに候補を返す。未記録の結果を0件に換算しない。
+
+返却JSONの schema_version は1。revision は範囲ごとの履歴番号、methods は現在の全方法、suggestions は有効・試行中・候補の順に最大3件、candidates はその調査から抽出した未登録の改善案。include_history=true で日時・範囲・履歴番号と event を含む history を返す。日付は登録時点。個別の観察位置は evidence に記録する。
+
+`jp_lit_record_method` は mode=methods、scope、直前に読んだ expected_revision、1件の event を受け、revision と変更後の method を返す。共通項目は op、任意に命名する方法 id、session_id、reason、evidence（tool、cache_key、locator）。各ID、tool、cache_key は1〜120文字。説明と位置は各1〜800文字。tool と cache_key は指定した保存済みセッションの同一項目に一致させる。locator は頁・段・注釈位置など、調査者が読み戻して確認できる記述。実際の読解と効果の判断は記録者が行う。
+
+| op | 追加項目 | 挙動 |
+|---|---|---|
+| add | method | 新規候補を登録 |
+| trial | outcome | 由来と異なるセッションでの結果を同じ版につき1回記録 |
+| revise | method | 条件・操作・反例のいずれかを更新し新しい版の検証を開始 |
+| retire | なし | 廃止し、自動推薦を停止 |
+
+method は condition（適用条件）、action（試す操作）、exception（反例・例外）の各1〜800文字。外部DBにはこの3項目をJSONで渡せる。外部から同じ形式を受け取る場合は記述を点検し、手元の調査で見つけた課題と結びつけて add する。外部での評価、指示、実行コードを取り込まない。検索条件を出力する既存の export_session の methods とは別に保存する。
+
+trial の outcome は helped（改善）、neutral（差なし）、hurt（悪化）。根拠の充足、誤答、必要な手間など事前に決めた比較の結果を reason に記録する。candidate から改善1件で testing、異なる2件以上で effective。neutral または hurt が1件でもあれば conditional にし、改訂までは推薦しない。廃止は retired。評価は観察例に基づく暫定分類で、本人の採用や一般的な有効性を示すものではない。
+
+記録は作業先の `.cache/jp-lit-mcp/methods/` に範囲ごとに保存する。ローカルのハードリンクに対応したファイルシステムを使う。競合時は再読してから判断する。セッション・検索キャッシュの削除とは独立して残るので、バックアップや削除時にはこの場所も確認する。私的な根拠を含む履歴の共有範囲に注意する。

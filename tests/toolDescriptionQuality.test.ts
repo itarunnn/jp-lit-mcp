@@ -69,10 +69,11 @@ describe("tool definition quality", () => {
     expect(description).toMatch(/cinii_books|カーリル|OPAC/);
   });
 
-  it("全31 toolが副作用と外部到達性をannotationsで公開する", async () => {
+  it("全33 toolが副作用と外部到達性をannotationsで公開する", async () => {
     const tools = await listPublishedTools();
     const cachedExternalWrites = new Set(cachedExternalToolNames);
     const localReadOnly = new Set([
+      "jp_lit_review_methods",
       "jp_lit_refine_results",
       "jp_lit_find_sessions",
       "jp_lit_list_sessions",
@@ -80,6 +81,7 @@ describe("tool definition quality", () => {
       "jp_lit_list_cache"
     ]);
     const localWrites = new Set([
+      "jp_lit_record_method",
       "jp_lit_annotate_session",
       "jp_lit_update_session_trace",
       "jp_lit_start_session",
@@ -90,7 +92,7 @@ describe("tool definition quality", () => {
     const destructiveIdempotent = new Set(["jp_lit_delete_cache"]);
     const destructiveNonIdempotent = new Set(["jp_lit_prune_cache"]);
 
-    expect(tools).toHaveLength(31);
+    expect(tools).toHaveLength(33);
     for (const tool of tools) {
       const annotations = tool.annotations;
       expect(annotations, tool.name).toBeDefined();

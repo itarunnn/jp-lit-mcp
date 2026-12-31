@@ -32,9 +32,11 @@ export const EXPECTED_TOOL_NAMES = [
   "jp_lit_list_cache",
   "jp_lit_list_sessions",
   "jp_lit_prune_cache",
+  "jp_lit_record_method",
   "jp_lit_record_ndl_browser_search",
   "jp_lit_refine_results",
   "jp_lit_resolve_authority",
+  "jp_lit_review_methods",
   "jp_lit_search",
   "jp_lit_search_cache_index",
   "jp_lit_search_fulltext",
@@ -636,6 +638,26 @@ async function runLocalPersistenceSmoke(
   }
   if (!annotatedSessionId) {
     throw new Error("Local smoke annotation did not return a session id.");
+  }
+
+  if (options.offlinePid) {
+    const scope = { project:"smoke", task:"資料確認" };
+    const request = { mode:"methods", scope, session_id:annotatedSessionId };
+    const observed = await client.callTool({name:"jp_lit_review_methods", arguments:request});
+    const candidate = (observed.structuredContent as {candidates?:Record<string,unknown>[]})?.candidates?.[0];
+    if (candidate?.signal !== "reading") throw new Error("読解から改善案を抽出できません");
+    const registration = await client.callTool({
+      name:"jp_lit_record_method",
+      arguments:{ mode:"methods", scope, expected_revision:0, event:{
+        op:"add", id:"reading", session_id:annotatedSessionId,
+        method:candidate.method, evidence:candidate.evidence, reason:"位置の見直し"
+      } }
+    });
+    const after = await client.callTool({name:"jp_lit_review_methods", arguments:request});
+    const stored = after.structuredContent as {revision?:number;suggestions?:unknown[]};
+    if (registration.isError || stored?.revision !== 1 || stored.suggestions?.length !== 1) {
+      throw new Error("改善案の保存・再提案を確認できません");
+    }
   }
 
   const traceResult = await client.callTool({

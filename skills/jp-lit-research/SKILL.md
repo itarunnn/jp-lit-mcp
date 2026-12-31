@@ -87,7 +87,7 @@ description: >-
 
 ## 最小ワークフロー
 
-1. 依頼を intent に分類する。
+1. 依頼を intent に分類する。調査方法の改善・再利用を有効にした場合は [改善手順](reference/01-core-workflow.md#調査方法を改善するとき) に従い jp_lit_review_methods と jp_lit_record_method を使う。
 2. `jp_lit_start_session` で調査用 `session_id` を発行する。同じ調査の継続なら既存IDを引き継ぐ。
 3. 原則として、レファ協・NDL リサーチ・ナビを参考に調査前情報収集を行う。レファ協toolには同じ `session_id` を渡す。NDL リサーチ・ナビは Web 検索で探し、固有名詞 query が不発なら抽象度を上げた調べ方 query を試す。
 4. `ndl_search` + `japan_search` + 調査前情報収集で示唆された source を初手実行 source として、検索語の初期案を作る。
