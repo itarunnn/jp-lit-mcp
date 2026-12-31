@@ -48,10 +48,25 @@ function measure(lines:Line[], mode:LiteraryMode) {
 }
 
 /** 各原行を一つの論理単位に割り当てる。話者だけは行内を文字範囲で分ける。 */
-export function applyLiteraryProfile(b:BookStructure,mode:LiteraryMode):BookStructure {
+export function applyLiteraryProfile(b:BookStructure,mode:LiteraryMode,titles:string[]):BookStructure {
+  const key=(s:string)=>s.normalize("NFKC").replace(/\s+/gu,"");
+  const toc=new Map(titles.map(t=>[key(t),t]));
+  const matches=new Map<string,Line[]>();
+  for(const line of b.lines){
+    const k=key(line.raw_text);
+    if(k&&toc.has(k)){
+      if(!matches.has(k))matches.set(k,[]);
+      matches.get(k)!.push(line);
+    }
+  }
   const spans = new Map(b.spans.map(s=>[s.line_ref,s.span_id]));
   const regions = new Map(b.regions.filter(r=>r.origin==="ocr_line").map(r=>[r.line_refs[0],r.region_id]));
   const heads = new Set(b.regions.filter(r=>r.kind==="heading" && r.source_locator.type!=="柱").flatMap(r=>r.line_refs));
+  for(const [k,title] of toc){
+    const found=matches.get(k)??[];
+    if(found.length===1)heads.add(found[0].line_ref);
+    else b.diagnostics.push((found.length?"ambiguous_toc:":"unmatched_toc:")+title);
+  }
   const figures = illustrationUnits(b.regions,true);
   b.units = [];
   b.diagnostics.push("literary_mode:"+mode);

@@ -3,7 +3,8 @@ import { mkdir,readFile,writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { readBookParts } from "./bookParts.js";
 import { structureId,parseBookStructure,type BookStructure,type BookUnit,type BookField } from "./bookStructureSchemas.js";
-import { exportBookSqlite,bookStructureProject } from "./bookStructureSqlite.js";
+import { exportReading } from "./bookReading.js";
+import { runBookExport,bookStructureProject } from "./bookStructureSqlite.js";
 import { ocrDigest } from "./ocrRunner.js";
 import { exportBookRequestSchema } from "./bookStructureRequests.js";
 import { currentBookReviews, acceptedBookAssociation } from "./bookStructureState.js";
@@ -95,10 +96,15 @@ export function renderBookTei(input:BookStructure):string {
 export async function exportBookStructure(input:z.input<typeof exportBookRequestSchema>):Promise<StructureExportResult> {
   const r=exportBookRequestSchema.parse(input);
   const parts=[{structure_path:r.structure_path,expected_sha256:r.expected_sha256},...r.additional_structures];
-  const b=await readBookParts(parts,r.output_dir,r.format==="sqlite"?[await bookStructureProject()]:[]);
+  const b=await readBookParts(parts,r.output_dir,r.format==="sqlite"||r.format==="epub"?[await bookStructureProject()]:[]);
+  const reading=r.format==="epub"||r.format==="markdown";
+  if(reading&&b.profile!=="literary")throw Error("通読版はliteraryで構造化してください");
+  if(!reading&&(r.title||r.author))throw Error("title・authorは通読版に指定してください");
   await mkdir(r.output_dir);const snapshot=path.join(r.output_dir,"structure.json");await writeFile(snapshot,JSON.stringify(b,null,2)+"\n",{flag:"wx"});
-  const output=path.join(r.output_dir,r.format==="sqlite"?"book.sqlite":"structure.xml"),artifacts=[];
-  if(r.format==="sqlite")await exportBookSqlite(snapshot,output);
+  const output=path.join(r.output_dir,{sqlite:"book.sqlite",tei:"structure.xml",markdown:"book.md",epub:"book.epub"}[r.format]);
+  const artifacts:{path:string;sha256:string}[]=[];
+  if(r.format==="sqlite")await runBookExport("sqlite",snapshot,output);
+  else if(r.format==="epub"||r.format==="markdown")artifacts.push(...await exportReading(b,r.format,output,r.title,r.author));
   else {
     await mkdir(path.join(r.output_dir,"images"));
     for(const [i,p]of b.pages.entries())if(p.image_path){const bytes=await readFile(p.image_path);if(ocrDigest(bytes)!==p.image_sha256)throw Error("保存画像のhashが一致しません");const image=imageName(p,i);await writeFile(path.join(r.output_dir,image),bytes,{flag:"wx"});artifacts.push({path:image,sha256:ocrDigest(bytes)});}

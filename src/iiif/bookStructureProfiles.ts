@@ -30,9 +30,9 @@ const figurePattern=/(?:([圖図表])\s*([〇零一二三四五六七八九十�
 function figureKeys(text:string) {return [...text.matchAll(figurePattern)].map(m=>({key:`${(m[1]??m[4])==="表"?"table":"figure"}:${numberKey(m[2]??m[3])}`,index:m.index!,end:m.index!+m[0].length}));}
 
 /** 共通の物理データへ候補の論理単位と関係を追加する。原行は常に保持する。 */
-export function applyBookProfile(input:BookStructure,mode:LiteraryMode="auto"):BookStructure {
+export function applyBookProfile(input:BookStructure,mode:LiteraryMode="auto",titles:string[]=[]):BookStructure {
   const b=parseBookStructure(structuredClone(input));
-  if(b.profile==="literary")return applyLiteraryProfile(b,mode);
+  if(b.profile==="literary")return applyLiteraryProfile(b,mode,titles);
   const lineMap=new Map(b.lines.map(l=>[l.line_ref,l])),spanMap=new Map(b.spans.map(s=>[s.span_id,s]));
   const originalUnits=new Map(b.lines.map(l=>[l.line_ref,b.units.find(u=>u.kind==="text"&&u.span_ids.some(s=>spanMap.get(s)?.line_ref===l.line_ref))]));
   const regionFor=(l:Line)=>b.regions.find(r=>r.origin==="ocr_line"&&r.line_refs.includes(l.line_ref))?.region_id;

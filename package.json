@@ -66,6 +66,7 @@
     "packages/book-structure/book_structure/__init__.py",
     "packages/book-structure/book_structure/__main__.py",
     "packages/book-structure/book_structure/sqlite_export.py",
+    "packages/book-structure/book_structure/epub.py",
     "packages/iiif-ocr-modal/.python-version",
     "packages/iiif-ocr-modal/pyproject.toml",
     "packages/iiif-ocr-modal/uv.lock",

@@ -36,7 +36,7 @@ export async function writeBookSnapshot(b:BookStructure,outputDir:string):Promis
 
 export async function buildBookStructure(input:BuildBookRequest):Promise<StructureResult> {
   const r=buildBookRequestSchema.parse(input),w=await readWorkspace(r.workspace_path);
-  if(r.literary_mode && r.profile!=="literary")throw Error("literary_modeはliteraryで指定してください");
+  if((r.literary_mode||r.toc_titles) && r.profile!=="literary")throw Error("literary_mode・toc_titlesはliteraryで指定してください");
   if(new Set(r.text_ids).size!==r.text_ids.length)throw Error("OCR候補IDを重複なく指定してください");
   const selected=r.text_ids.map(key=>{const t=w.texts.find(t=>t.text_id===key);if(!t?.ocr_provenance)throw Error("原OCRを持つ候補を指定してください");return t;});
   if(new Set(selected.map(t=>t.ocr_provenance!.source.document_id)).size!==1)throw Error("同じ資料のOCR候補を指定してください");
@@ -65,7 +65,7 @@ export async function buildBookStructure(input:BuildBookRequest):Promise<Structu
   await writeFile(sourceWorkspace,JSON.stringify(w,null,2)+"\n",{flag:"wx"});
   const original=await exportOcrTei({workspace_path:sourceWorkspace,text_ids:r.text_ids,output_dir:sourceDir});
   const index=JSON.parse(await readFile(original.index_path,"utf8"));
-  const b:BookStructure={schema_version:"0.1",structure_id:structureId("structure",w.workspace_id,r.text_ids,r.profile,...(r.profile==="literary"?[r.literary_mode??"auto"]:[])),profile:r.profile,
+  const b:BookStructure={schema_version:"0.1",structure_id:structureId("structure",w.workspace_id,r.text_ids,r.profile,...(r.profile==="literary"?[r.literary_mode??"auto",r.toc_titles??[]]:[])),profile:r.profile,
     workspace_id:w.workspace_id,document_id:selected[0].ocr_provenance!.source.document_id,inputs:[],pages:[],lines:[],regions:[],spans:[],units:[],relations:[],reviews:[],revisions:[],diagnostics:[]};
   const paths=new Map<string,string>();
   paths.set(sourceWorkspace,"workspace");for(const file of [original.tei_path,original.index_path,original.provenance_path])paths.set(file,"verified_ocr_export");
@@ -108,7 +108,7 @@ export async function buildBookStructure(input:BuildBookRequest):Promise<Structu
       canvas_width:canvas.width,canvas_height:canvas.height,canvas_xywh:null,image_path:null,image_sha256:null,image_width:null,image_height:null,text_id:null,coverage:spec.coverage});
   }
   for(const [file,role] of paths)b.inputs.push({path:file,role,sha256:ocrDigest(await readOcrFile(file,64*1024*1024))});
-  return writeBookSnapshot(applyBookProfile(parseBookStructure(b),r.literary_mode),r.output_dir);
+  return writeBookSnapshot(applyBookProfile(parseBookStructure(b),r.literary_mode,r.toc_titles),r.output_dir);
 }
 
 export async function protectBookOutput(outputDir:string,b:BookStructure,additional:string[]=[]) {
