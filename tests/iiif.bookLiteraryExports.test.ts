@@ -17,7 +17,7 @@ async function setup(){
   async function part(b:BookStructure){
     const image=path.join(dir,b.structure_id+".png"),structure_path=path.join(dir,b.structure_id+".json");
     await writeFile(image,"fixture");
-    Object.assign(b.pages[0],{image_path:image,image_sha256:digest("fixture")});
+    for(const page of b.pages)if(page.coverage==="ready")Object.assign(page,{image_path:image,image_sha256:digest("fixture")});
     const data=JSON.stringify(b);
     await writeFile(structure_path,data);
     return {structure_path,expected_sha256:digest(data)};
@@ -46,6 +46,19 @@ it("exports multi-part drama and verse to valid TEI and queryable SQLite",async(
   expect(JSON.parse(stdout)).toEqual([["speech","speaker","甲"],["stanza","verse_line","明日の"],["stanza","verse_line","空へ"]]);
 },60000);
 
+it.each([false,true])("orders both TEI text layers by printed sequence when input order differs (multi=%s)",async multi=>{
+  const {dir,part}=await setup();
+  const a=literaryInput([["二頁目",100]],2),b=literaryInput([["一頁目",130],["一頁続き",110]],1);
+  a.pages.push(...b.pages);a.lines.push(...b.lines);a.regions.push(...b.regions);a.spans.push(...b.spans);a.units.push(...b.units);
+  const first=await part(applyBookProfile(a));
+  const additional_structures=multi?[await part(applyBookProfile(literaryInput([["三頁目",100]],3)))]:[];
+  const out=await exportBookStructure({...first,additional_structures,format:"tei",output_dir:path.join(dir,"ordered")});
+  const xml=await readFile(out.output_path,"utf8");
+  expect(xml.indexOf("一頁目")).toBeLessThan(xml.indexOf("一頁続き"));
+  expect(xml.indexOf("一頁続き")).toBeLessThan(xml.indexOf("二頁目"));
+  expect(xml.lastIndexOf("一頁続き")).toBeLessThan(xml.lastIndexOf("二頁目"));
+  expect(xml.indexOf("https://example.org/c1")).toBeLessThan(xml.indexOf("https://example.org/c2"));
+});
 it.each(["different","overlap","tampered"])("rejects %s parts before creating output",async mode=>{
   const {dir,first,part}=await setup();
   const b=applyBookProfile(literaryInput([["別の本文",100]],2));

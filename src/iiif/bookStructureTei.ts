@@ -1,4 +1,6 @@
 import path from "node:path";
+import {createHash} from "node:crypto";
+import {createReadStream} from "node:fs";
 import { mkdir,readFile,writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { readBookParts } from "./bookParts.js";
@@ -110,7 +112,9 @@ export async function exportBookStructure(input:z.input<typeof exportBookRequest
     for(const [i,p]of b.pages.entries())if(p.image_path){const bytes=await readFile(p.image_path);if(ocrDigest(bytes)!==p.image_sha256)throw Error("保存画像のhashが一致しません");const image=imageName(p,i);await writeFile(path.join(r.output_dir,image),bytes,{flag:"wx"});artifacts.push({path:image,sha256:ocrDigest(bytes)});}
     await writeFile(output,renderBookTei(b),{flag:"wx"});
   }
-  const digest=ocrDigest(await readFile(output)),provenance=path.join(r.output_dir,"provenance.json");
+  const hash=createHash("sha256");
+  for await(const chunk of createReadStream(output))hash.update(chunk);
+  const digest=hash.digest("hex"),provenance=path.join(r.output_dir,"provenance.json");
   const diagnostics=[...b.diagnostics,...b.units.filter(u=>u.kind==="table").map(u=>`table_region_without_cell_structure:${u.unit_id}`)];
   await writeFile(provenance,JSON.stringify({schema_version:"0.1",source_structure_sha256:r.expected_sha256,source_structures:parts,profile:b.profile,inputs:b.inputs,
     artifacts:[{path:path.basename(output),sha256:digest},...artifacts],diagnostics},null,2)+"\n",{flag:"wx"});

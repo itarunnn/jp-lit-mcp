@@ -24,7 +24,9 @@ function xml(s:string) {
   return s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 }
 function md(s:string) {
-  return xml(s).replace(/([\\*_[\]{}()#`~!|>+.-])/gu,"\\$1").replace(/\r\n?|\n/g,"  \n");
+  return xml(s).replace(/([\\*_[\]{}()#`~!|>+.-])/gu,"\\$1")
+    .replace(/^[ \t]+|[ \t]{2,}|\t/gm,space=>"&#160;".repeat(space.replaceAll("\t","    ").length))
+    .replace(/\r\n?|\n/g,"  \n");
 }
 function html(title:string,content:string,source=false) {
   return `<!DOCTYPE html>
@@ -91,7 +93,7 @@ export async function exportReading(b:BookStructure,format:"markdown"|"epub",out
     const source=`source-${n}.${epub?"xhtml":"html"}`;
     const pageTitle=`原頁 ${label}${p.coverage==="ready"?"":" · "+p.coverage}`;
     if(!p.image_path || p.coverage!=="ready"){
-      body.push(epub?`<p class="page">${xml(pageTitle)}</p>`:`${xml(pageTitle)}\n\n`);
+      body.push(epub?`<p class="page">${xml(pageTitle)}</p>`:`原頁 ${md(label)} · ${p.coverage}\n\n`);
       continue;
     }
     const bytes=await readOcrFile(p.image_path);

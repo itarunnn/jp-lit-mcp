@@ -1,4 +1,4 @@
-import {afterEach,expect,it} from "vitest";
+import {afterEach,expect,it,vi} from "vitest";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
@@ -12,6 +12,15 @@ import {applyBookProfile} from "../src/iiif/bookStructureProfiles.js";
 import {exportBookStructure} from "../src/iiif/bookStructureTei.js";
 import {structureFingerprint} from "../src/iiif/bookStructureSchemas.js";
 import {reviewBookStructure} from "../src/iiif/bookStructureReview.js";
+
+// 大容量の成果物を丸ごと再読できない環境でもハッシュを算出できること。
+vi.mock("node:fs/promises",async importOriginal=>{
+  const fs=await importOriginal<typeof import("node:fs/promises")>();
+  return {...fs,readFile:(file:string,...args:unknown[])=>{
+    if(String(file).endsWith("book.epub"))throw Error("EPUB全体の一括読込を検出");
+    return (fs.readFile as Function)(file,...args);
+  }};
+});
 
 const dirs:string[]=[];
 afterEach(async()=>{for(const d of dirs.splice(0))await rm(d,{recursive:true,force:true});});
@@ -53,6 +62,25 @@ it("builds literary OCR and exports a Markdown edition with working facsimile li
   for(const a of provenance.artifacts)expect(digest(await readFile(path.join(dir,"md",a.path)))).toBe(a.sha256);
 });
 
+it("renders a missing-page label as text even if it contains Markdown image syntax",async()=>{
+  const {dir,b,source}=await setup();
+  b.pages[1].printed_label="![図](https://example.org/i)";
+  const data=JSON.stringify(b);
+  await writeFile(source.structure_path,data);
+  const out=await exportBookStructure({...source,expected_sha256:digest(data),format:"markdown",output_dir:path.join(dir,"md")});
+  expect(await readFile(out.output_path,"utf8")).not.toContain("![図](");
+});
+it("keeps speaker spacing and verse indentation out of Markdown code blocks",async()=>{
+  const {dir,b,source}=await setup();
+  const changed=applyBookProfile(literaryInput([["甲  行く。",130],["    幕。",100]]),"drama");
+  changed.pages=b.pages;
+  const data=JSON.stringify(changed);
+  await writeFile(source.structure_path,data);
+  const out=await exportBookStructure({...source,expected_sha256:digest(data),format:"markdown",output_dir:path.join(dir,"md")});
+  const md=await readFile(out.output_path,"utf8");
+  expect(md).toContain("**甲**&#160;&#160;行く。");
+  expect(md).not.toContain("\n    幕。");
+});
 it("rejects a snapshot with an omitted OCR line",async()=>{
   const {dir,b,source}=await setup();
   b.units.pop(); b.relations.pop();
@@ -79,6 +107,8 @@ it("uses reviewed text, escapes Markdown, and records missing and unlocated sour
 it("writes a right-to-left EPUB with local links, a real TOC and no workspace or assumed service",async()=>{
   const {dir,source}=await setup();
   const out=await exportBookStructure({...source,format:"epub",title:"雪 & 風",author:"試験者",output_dir:path.join(dir,"epub")});
+  const fs=await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  expect(out.output_sha256).toBe(digest(await fs.readFile(out.output_path)));
   const check=String.raw`import sys,zipfile,xml.etree.ElementTree as ET
 from pathlib import PurePosixPath
 z=zipfile.ZipFile(sys.argv[1])
