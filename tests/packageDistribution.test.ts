@@ -258,3 +258,12 @@ describe("npm package distribution", () => {
     expect(installer).toMatch(/^#!\/usr\/bin\/env node\r?\n/);
   });
 });
+
+it("検証資料、個人の判断台帳、実行記録を配布物から除外する", () => {
+  const pkg = JSON.parse(readFileSync("package.json","utf8"));
+  const forbidden = (files: string[]) => files.filter(file =>
+    /(^|\/)(evals|exports|\.cache|\.superpowers|research-eval\.ts|rubric\.json|answer\.md|sources\.json|methods\.json|feedback\.jsonl|.*\.private\.json)(\/|$)/.test(file.replaceAll("\\","/")));
+  const fixtures = ["skills/x/rubric.json","dist/feedback.jsonl","exports/one.json"];
+  expect(forbidden(fixtures)).toEqual(fixtures);
+  expect(forbidden(collectEffectivePackageFiles(pkg))).toEqual([]);
+});

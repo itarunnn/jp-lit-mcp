@@ -602,6 +602,7 @@ async function runLocalPersistenceSmoke(
     normalizeCacheInput(searchArgs as Record<string, unknown>)
   );
 
+  const target = { source: firstItem.source, source_id: firstItem.source_id };
   const sessionRecord = await client.callTool({
     name: "jp_lit_annotate_session",
     arguments: {
@@ -617,7 +618,11 @@ async function runLocalPersistenceSmoke(
           note: "smoke"
         }
       ],
-      notes: ["smoke"]
+      notes: ["smoke"],
+      ...(options.offlinePid ? { trace: { evidence_scope: [{
+        target, checked: "fulltext", body_status: "confirmed", evidence_refs: [target],
+        reading: { method: "page_image", locator: "模擬紙面の左欄", finding: "訂正した判断" }
+      }] } } : {})
     }
   });
 
@@ -638,6 +643,10 @@ async function runLocalPersistenceSmoke(
     arguments: {
       session_id: options.sessionId,
       research_goal: "smoke trace",
+      ...(options.offlinePid ? { open_questions: [
+        {question: "当初の問い", reason: "未確認"},
+        {kind: "derived", question: "派生した問い", reason: "別の版との違い", evidence_refs: [target]}
+      ] } : {}),
       source_plans: [
         {
           source: localSearch.source,
@@ -741,7 +750,8 @@ async function runLocalPersistenceSmoke(
     throw new Error("Research log export did not expose the saved candidate and search counts.");
   }
   const researchLogText = await readFile(researchLogData.path, "utf8");
-  for (const expected of ["## 検索概要", "## 今回の確認範囲", "## 調査ログ", "smoke trace", firstItem.title]) {
+  for (const expected of ["## 検索概要", "## 今回の確認範囲", "## 調査ログ", "smoke trace", firstItem.title,
+      ...(options.offlinePid ? ["資料から生まれた問い", "模擬紙面の左欄", "訂正した判断"] : [])]) {
     if (!researchLogText.includes(expected)) throw new Error("Research log export did not contain the saved trace.");
   }
   if (JSON.stringify(await hashSavedState(getPersistenceRoot())) !== JSON.stringify(savedStateBefore)) {
