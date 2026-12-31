@@ -302,3 +302,27 @@ it("coexists with the default export and regenerates without changing saved data
     await expect(log({ format })).rejects.toThrow(/research_log profile supports markdown/);
   }
 });
+
+it("精読した箇所と派生した問いを調査ログ・完全ログの両方に残す", async () => {
+  const { sessions,session_id,exportTool,log } = await fixture();
+  const entry = savedEntry("jp_lit_search", {query:"名簿"});
+  const target = {source:"ndl_digital",source_id:"R100000039-I1000732"};
+  const reading = {method:"page_image" as const,locator:"34コマ右欄",finding:"松店は北丘"};
+  await sessions.appendEntry({...entry, trace:{decisions:[], evidence_scope:[{
+    target,checked:"fulltext",body_status:"confirmed",reading,evidence_refs:[target]
+  }]}},session_id);
+  await sessions.updateTrace({open_questions:[
+    {question:"開業年",reason:"記述なし"},
+    {kind:"derived",question:"支店移転の背景",reason:"所在地の変化",evidence_refs:[target]}
+  ]},session_id);
+  const {markdown} = await log();
+  expect(markdown).toMatch(/原画像.*34コマ右欄.*松店は北丘/);
+  expect(markdown).toMatch(/未確認事項[\s\S]*開業年[\s\S]*資料から生まれた問い[\s\S]*支店移転の背景/);
+  const full = await log({profile:"full_log"});
+  expect(full.markdown).toContain("34コマ右欄");
+  expect(full.markdown).toContain("derived");
+  const json = await exportTool({session_id,profile:"full_log",format:"json",include_unselected:false});
+  const data = JSON.parse(await readFile(json.structuredContent.path,"utf8"));
+  expect(data.entries[0].trace.evidence_scope[0].reading).toEqual(reading);
+  expect(data.trace.open_questions[1].kind).toBe("derived");
+});

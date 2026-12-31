@@ -980,7 +980,17 @@ const decisionInputSchema = z.object({
   evidence_refs: z.array(createEvidenceRefSchema()).describe("判断の根拠となる tool 結果や URL。")
 }).strict();
 
+function hasEvidenceLocation(ref: z.infer<ReturnType<typeof createEvidenceRefSchema>>) {
+  return Boolean(ref.url || (!("evidence_type" in ref) &&
+    ((ref.source && ref.source_id) || (ref.tool && ref.cache_key))));
+}
+
 const evidenceScopeInputSchema = z.object({
+  reading: z.object({
+    method: z.enum(["ocr", "page_image", "text"]),
+    locator: z.string().trim().min(1).describe("実際に読んだコマ・頁・欄・節など。"),
+    finding: z.string().trim().min(1).describe("確認した内容や訂正した判断。")
+  }).strict().optional().describe("本文の該当箇所を実際に読んだときの記録。"),
   target: evidenceTargetSchema.describe("確認範囲を記録する対象候補。"),
   checked: z.enum([
     "metadata",
@@ -999,7 +1009,11 @@ const evidenceScopeInputSchema = z.object({
   ]).describe("本文・実体確認の状態。"),
   note: z.string().trim().min(1).optional().describe("確認範囲に関する短い補足。"),
   evidence_refs: z.array(createEvidenceRefSchema()).describe("確認範囲の根拠となる tool 結果や URL。")
-}).strict();
+}).strict().refine(
+  value => !value.reading || (value.checked === "fulltext" && value.body_status === "confirmed" &&
+    value.evidence_refs.some(hasEvidenceLocation)),
+  { path: ["reading"], message: "読解には本文確認済みの状態と参照先が必要です。" }
+);
 
 const entryTraceInputSchema = z.object({
   agent_label: z.string().trim().min(1).optional().describe("この記録を残す agent や作業者の短いラベル。"),
@@ -1011,11 +1025,15 @@ const entryTraceInputSchema = z.object({
 }).strict();
 
 const openQuestionInputSchema = z.object({
+  kind: z.enum(["unresolved", "derived"]).optional().describe("未確認事項（既定）または資料から生まれた問い。"),
   question: z.string().trim().min(1).describe("未解決の確認事項。"),
   reason: z.string().trim().min(1).describe("その確認事項が残っている理由。"),
   related_sources: z.array(sourceSchema).optional().describe("関係する source ID の配列。"),
   evidence_refs: z.array(createEvidenceRefSchema()).optional().describe("未解決事項の根拠や関連する tool 結果。")
-}).strict();
+}).strict().refine(
+  value => value.kind !== "derived" || value.evidence_refs?.some(hasEvidenceLocation),
+  { path: ["evidence_refs"], message: "資料から生まれた問いには着想の根拠が必要です。" }
+);
 
 const nextActionInputSchema = z.object({
   action: z.string().trim().min(1).describe("次に行う具体的な調査アクション。"),

@@ -210,7 +210,7 @@ function renderSessionTrace(lines: string[], session: SessionDocument) {
   if (openQuestions.length > 0) {
     lines.push("## Open Questions", "");
     for (const question of openQuestions) {
-      lines.push(`- ${question.question} - ${question.reason}`);
+      lines.push(`- ${question.kind === "derived" ? "[derived] " : ""}${question.question} - ${question.reason}`);
       if (question.evidence_refs?.length) {
         lines.push(`  - evidence: ${renderEvidenceRefs(question.evidence_refs)}`);
       }
@@ -292,6 +292,10 @@ function renderEntryTrace(
           scope.note ? ` - ${scope.note}` : ""
         }`
       );
+      if (scope.reading) {
+        const { method, locator, finding } = scope.reading;
+        lines.push(`  - reading: ${method} / ${locator} / ${finding}`);
+      }
       lines.push(`  - evidence: ${renderEvidenceRefs(scope.evidence_refs)}`);
     }
     lines.push("");

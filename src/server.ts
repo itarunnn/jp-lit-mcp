@@ -644,7 +644,7 @@ export function createServer(env: ServerEnv = process.env) {
   server.registerTool(
     "jp_lit_annotate_session",
     {
-      description: "write: session。session_id で明示した調査セッション内で、既存の検索・書誌取得結果に候補ラベルと短いメモを保存する。未選別結果そのものや cache は変更せず、採否・保留・弱候補などの選別判断だけを追加する。調査全体の目的・未確認事項・次アクションは jp_lit_update_session_trace、単なる履歴検索には jp_lit_find_sessions / jp_lit_list_sessions を使う",
+      description: "write: session。session_id で明示した調査セッション内で、既存の検索・書誌取得結果に候補ラベルと短いメモ、読解の位置・手段・所見を保存する。未選別結果そのものや cache は変更せず、採否・保留・弱候補などの選別判断だけを追加する。調査全体の目的・未確認事項・次アクションは jp_lit_update_session_trace、単なる履歴検索には jp_lit_find_sessions / jp_lit_list_sessions を使う",
       inputSchema: annotateSessionInputSchema,
       outputSchema: annotateSessionOutputSchema,
       annotations: LOCAL_WRITE_ANNOTATIONS
@@ -655,7 +655,7 @@ export function createServer(env: ServerEnv = process.env) {
   server.registerTool(
     "jp_lit_update_session_trace",
     {
-      description: "write: session trace。session_id で明示した調査セッション全体に、調査目的・確認範囲・source 選択理由・未確認事項・次アクションを追記または更新する。検索結果や選択候補そのものではなく、調査経過と判断の台帳を残すための tool。候補単位の採否メモは jp_lit_annotate_session を使う",
+      description: "write: session trace。session_id で明示した調査セッション全体に、調査目的・確認範囲・source 選択理由・未確認事項・資料から生まれた問い・次アクションを追記または更新する。検索結果や選択候補そのものではなく、調査経過と判断の台帳を残すための tool。候補単位の採否メモは jp_lit_annotate_session を使う",
       inputSchema: updateSessionTraceInputSchema,
       outputSchema: updateSessionTraceOutputSchema,
       annotations: LOCAL_WRITE_ANNOTATIONS

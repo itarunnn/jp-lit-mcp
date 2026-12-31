@@ -144,3 +144,27 @@ describe("jp_lit_annotate_session", () => {
     expect(session.entries[0]?.trace?.decisions[0]?.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 });
+
+it("読解の位置と実際の確認を要求し、再確認と選別済みの文献を保持する", async () => {
+  const sessions = createSessionStore(await createTempDir());
+  const annotate = createJpLitAnnotateSessionTool(sessions);
+  const { session_id } = await sessions.startSession({});
+  const ref = { tool: "jp_lit_search", cache_key: fixtureCacheKey("reading") };
+  const target = { source: "ndl_digital", source_id: "R100000039-I1000732" };
+  const selected_items = [{...target, title:"名簿", label:"confirmed" as const, note:null}];
+  await sessions.appendEntry({...ref, input:{}, result_ref:ref, selected_items, notes:[]},session_id);
+  const reading = { method:"ocr", locator:"34コマ", finding:"列の対応は未確定" };
+  const check = {target, checked:"fulltext", body_status:"confirmed", reading, evidence_refs:[target]};
+  const save = (item: unknown) => annotate({ session_id, ...ref, selected_items, trace:{evidence_scope:[item]} });
+  for (const patch of [{reading:{...reading, locator:" "}}, {reading:{...reading,finding:""}},
+      {checked:"fulltext_snippet"}, {body_status:"not_checked"}, {evidence_refs:[]},
+      {evidence_refs:[{source:"ndl_digital"}]}, {evidence_refs:[{url:"  "}]}]) {
+    await expect(save({...check,...patch})).rejects.toThrow();
+  }
+  await save(check);
+  const corrected = {method:"page_image", locator:"34コマ右欄", finding:"松店は北丘"};
+  await save({...check, reading:corrected});
+  const entry = (await sessions.readCurrent()).entries[0];
+  expect(entry.selected_items).toEqual(selected_items);
+  expect(entry.trace?.evidence_scope.map(r=>r.reading)).toEqual([reading,corrected]);
+});

@@ -346,6 +346,11 @@ function renderEntry(
     }
     for (const check of evidence) {
       scope.push(`- 確認範囲 ${renderTarget(check.target, items)} / ${checkedLabel[check.checked]} / ${bodyLabel[check.body_status]}${check.note ? ` / ${inline(check.note)}` : ""}`);
+      if (check.reading) {
+        const { method, locator, finding } = check.reading;
+        const label = { ocr: "OCR", page_image: "原画像", text: "本文テキスト" }[method];
+        scope.push(`  - 読解記録（申告） ${label} / ${inline(locator)} / ${inline(finding)}`);
+      }
       renderEvidenceRefs(scope, check.evidence_refs);
     }
     for (const item of browser?.items ?? []) {
@@ -424,14 +429,20 @@ export async function renderResearchLogMarkdown(session: SessionDocument, cache:
   }
 
   if (scope.length === 2) scope.push("- 候補の採否・確認範囲は未記録。", "");
-  scope.push("### 未確認事項", "");
-  for (const question of trace?.open_questions ?? []) {
-    const sources = question.related_sources?.map(inline).join("、");
-    scope.push(`- ${inline(question.question)} / ${inline(question.reason)}${sources ? ` / ${sources}` : ""} / 記録日時 ${inline(question.created_at)}`);
-    renderEvidenceRefs(scope, question.evidence_refs);
+  const questions = trace?.open_questions ?? [];
+  for (const derived of [false, true]) {
+    const group = questions.filter(q => (q.kind === "derived") === derived);
+    if (derived && !group.length) continue;
+    scope.push(derived ? "### 資料から生まれた問い" : "### 未確認事項", "");
+    if (!group.length) scope.push("- 未記録");
+    for (const question of group) {
+      const sources = question.related_sources?.map(inline).join("、");
+      scope.push(`- ${inline(question.question)} / ${inline(question.reason)}${sources ? ` / ${sources}` : ""} / 記録日時 ${inline(question.created_at)}`);
+      renderEvidenceRefs(scope, question.evidence_refs);
+    }
+    scope.push("");
   }
-  if (!trace?.open_questions?.length) scope.push("- 未記録");
-  scope.push("", "### 次の行動", "");
+  scope.push("### 次の行動", "");
   for (const action of trace?.next_actions ?? []) {
     scope.push(`- ${inline(action.action)} / ${inline(action.reason)}${action.source ? ` / ${inline(action.source)}` : ""} / 優先度 ${action.priority} / 記録日時 ${inline(action.created_at)}`);
     renderEvidenceRefs(scope, action.evidence_refs);

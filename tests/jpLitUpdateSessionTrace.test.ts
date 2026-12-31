@@ -204,3 +204,19 @@ describe("jp_lit_update_session_trace", () => {
     ).rejects.toThrow();
   });
 });
+
+it("派生した問いだけは着想の根拠を必須とし、旧形式と合算する", async () => {
+  const sessions = createSessionStore(await createTempDir());
+  const {session_id} = await sessions.startSession({});
+  const update = createJpLitUpdateSessionTraceTool(sessions);
+  const old = {question:"開店した年は", reason:"名簿に記載なし"};
+  const derived = {kind:"derived",question:"町の移動は鉄道と関係するか",reason:"所在地が変化"};
+  for (const evidence_refs of [undefined, [], [{}], [{source_id:"orphan"}]]) {
+    await expect(update({session_id,open_questions:[{...derived,evidence_refs}]})).rejects.toThrow();
+  }
+  const result = await update({session_id,open_questions:[old,{...derived,evidence_refs:[{url:"https://example.org/list"}]}]});
+  expect(result.structuredContent.open_question_count).toBe(2);
+  const questions = (await sessions.readCurrent()).trace!.open_questions;
+  expect(questions[0]).not.toHaveProperty("kind");
+  expect(questions[1]).toMatchObject(derived);
+});

@@ -68,6 +68,7 @@ export interface SourcePlanEntry {
 }
 
 export interface OpenQuestion {
+  kind?: "unresolved" | "derived";
   question: string;
   reason: string;
   related_sources?: string[];
@@ -145,6 +146,11 @@ export interface DecisionEntry {
 }
 
 export interface EvidenceScopeEntry {
+  reading?: {
+    method: "ocr" | "page_image" | "text";
+    locator: string;
+    finding: string;
+  };
   target: {
     source?: string;
     source_id?: string;
