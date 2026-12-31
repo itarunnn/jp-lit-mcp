@@ -36,6 +36,66 @@ NDLOCR 2.1の原run内にあるlayout XMLは自動で取り込みます。別保
 
 出力は`structure.json`、`review-queue.tsv`、`provenance.json`、取込時の固定コピー`source-workspace.json`と、原出力を検証した`source/`です。作業用workspaceへTEIを追加して保存した後も、この固定コピーと原OCR・画像を検証して再出力できます。原行・文字範囲・領域・論理単位・関係をそれぞれ保存します。文字範囲はUnicode code pointの半開区間です。画像の位置精度は原OCR・layoutから引き継ぎます。
 
+## 文学作品を構造化して縦書きで読む
+
+開発版の `literary` は、[ndl-tate-epub](https://github.com/shunsuke-yatabe/ndl-tate-epub) の行配置による判定を参考にした機能です。[許諾と出典](third-party-notices.md)も参照してください。以下の例はこの checkout で `npm run build` 後、各要求をUTF-8のJSONに保存し、順に `node scripts/iiif-workbench.mjs --request <JSONのパス>` で実行します。公開済みの 0.21.0 には含まれません。
+
+### 構造を作る
+
+[画像の保存とOCR取込](iiif-workbench.md)を済ませたworkspaceで、読む順に1〜4件のOCR候補を指定します。印刷目次から控えた章名があれば `toc_titles` に渡せます。
+
+```json
+{
+  "api_version": "0.1",
+  "operation": "build_book_structure",
+  "workspace_path": "J:/Research/example/workspace.json",
+  "text_ids": ["ocr-001", "ocr-002"],
+  "profile": "literary",
+  "literary_mode": "auto",
+  "toc_titles": ["雪の朝", "春の夕暮れ"],
+  "output_dir": "J:/Research/example/literary-1"
+}
+```
+
+`literary_mode` の既定は `auto`。縦の行の太さ、頭の下がり、行末の余白、列間隔、句読点、役名の並びから候補を作ります。詩行が少ない抜粋などでは `verse`、`drama`、`prose` でモードを選べます。頁の境で単位を切り、頁内ではOCRの読み順を使います。横組みと位置不明の行も独立して保持します。結果の `review-queue.tsv` で誤分類を確認してください。
+
+| 候補 | TEIの構造本文 | SQLiteの units.kind |
+|---|---|---|
+| 散文の段落 | p | paragraph |
+| 詩の連と行 | lg と l | stanza |
+| 台詞と役名 | sp 内の speaker と p | speech |
+| ト書き | stage | stage |
+| 章見出し | ab type="heading" | heading |
+
+短い「第一章」「第二幕」等の行とレイアウトの見出し領域を使います。`toc_titles` との照合は各分冊内でNFKC正規化と空白除去を施した原行の完全一致です。一意に一致した行を見出しにし、複数一致は `ambiguous_toc`、不一致は `unmatched_toc` を残します。先頭頁、目次、柱、ルビを含め入力にある文字を保持します。ルビと親文字の対応やOCR誤字は自動補正しません。
+
+### 出力を選ぶ
+
+`structure_path` と `expected_sha256` は作成または確認後の応答にある `structure_path` と `structure_sha256` に置き換えます。書名と著者は通読版用の任意指定です。
+
+```json
+{
+  "api_version": "0.1",
+  "operation": "export_book_structure",
+  "structure_path": "J:/Research/example/literary-1/structure.json",
+  "expected_sha256": "<structure_sha256>",
+  "format": "epub",
+  "title": "四季の記録",
+  "author": "著者名",
+  "output_dir": "J:/Research/example/reading-epub"
+}
+```
+
+- `epub` は `book.epub` を作ります。縦書き・右綴じで章目次と原頁を収め、図版・表領域があれば原画像から該当箇所を表示します。uv と Python 3.13 系を使います。
+- `markdown` は `book.md` と画像参照用のHTML・CSS・画像を作ります。リンクを保つため出力ディレクトリ単位で扱います。
+- `tei` と `sqlite` は上記の要求から `title` と `author` を外し、それぞれ別の出力先を指定します。原文と訂正の経過や各候補の確認状況を調べる用途に使えます。
+
+通読版は再確認中の訂正を含め現在の field.text を使います。本文の「原図」から保存画像を開きます。SVGの `:target` 対応ビューアでは該当領域に枠が付きます。ページ内の位置が不明な場合は原頁だけを示します。`reading-index.json` で本文のアンカーから単位ID、印刷頁、Canvas ID、原行、画像とCanvasの矩形を確認できます。読書端末によって縦書きや枠表示の対応が異なります。
+
+**分冊をつなぐ場合**は作成時に `pages` で各頁に全体で一意な `page_id` と通しの `sequence_index` を付けます。出力時は最初の分冊に続けて `"additional_structures": [{"structure_path": "J:/Research/example/literary-2/structure.json", "expected_sha256": "<第2分冊のstructure_sha256>"}]` を指定します。同じworkspace・資料の文学用分冊を昇順に並べ、各分冊で原資料とハッシュを検証します。上限は追加249件、構造JSONの合計64 MiBで、共通スキーマの上限も適用されます。欠頁は作成時に `pages` へ明記してください。
+
+原画像とOCR本文を含むファイルはローカルに保存されます。画像や透かし、原ファイルのパスが含まれるため、利用条件と保存先を確認してください。変換処理は外部AIを呼び出しません。
+
 ## 確認と訂正を残す
 
 `review_book_structure`で`structure_path, expected_sha256, output_dir, decisions`を指定します。decisionは`subject_id, subject_sha256, aspect, result, actor: {kind, name}, note`です。`subject_sha256`は対象objectのkeyを再帰的にsortしたJSONのSHA-256で、Node moduleの`structureFingerprint`でも計算できます。
