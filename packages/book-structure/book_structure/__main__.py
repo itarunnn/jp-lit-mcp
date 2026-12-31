@@ -15,7 +15,8 @@ def main():
         pack_epub(args.input, args.output)
     else:
         export_sqlite(args.input, args.output)
-    print(json.dumps({"ok": True, "output": str(args.output)}, ensure_ascii=False))
+    # Windowsの標準出力が日本語を扱えない環境でも、応答のパスを復元できるようにする。
+    print(json.dumps({"ok": True, "output": str(args.output)}, ensure_ascii=True))
 
 
 if __name__ == "__main__":
