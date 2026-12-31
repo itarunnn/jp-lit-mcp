@@ -57,7 +57,9 @@ export function deriveCandidates(session: SessionDocument) {
         evidence:{tool,cache_key,locator:`entries[${index}].trace.${field}`} });
     };
     const outcome = trace.search_attempt?.outcome;
-    if (outcome && outcome !== "useful" && Object.hasOwn(patterns,outcome)) emit(outcome,"search_attempt");
+    if (outcome === "empty" || outcome === "noisy" || outcome === "failed" || outcome === "partial") {
+      emit(outcome,"search_attempt");
+    }
     trace.decisions?.forEach((d,i) => {
       if (d.kind === "reject") emit("reject",`decisions[${i}]`);
     });
@@ -72,6 +74,7 @@ export function deriveCandidates(session: SessionDocument) {
 // 実績は各版の別セッションでの観察。相反する結果は改訂まで残す。
 export function reduceMethods(events: readonly unknown[]): MethodState[] {
   const states = new Map<string, MethodState>();
+  const definitions = new Set<string>();
   for (const raw of events) {
     const event = methodEvent.parse(raw);
     const { id, session_id, reason, evidence, op } = event;
@@ -80,9 +83,10 @@ export function reduceMethods(events: readonly unknown[]): MethodState[] {
       throw new Error("方法IDの重複、未登録または廃止済みです");
     }
     if (op === "add" || op === "revise") {
-      if (prior && JSON.stringify(prior.method) === JSON.stringify(event.method)) {
-        throw new Error("改訂には方法の変更が必要です");
-      }
+      // 過去の版も含め、同じ定義を別IDで再登録して実績を消すことを防ぐ。
+      const definition = JSON.stringify(event.method);
+      if (definitions.has(definition)) throw new Error("同じ方法が既に履歴にあります");
+      definitions.add(definition);
       states.set(id, { id, version:(prior?.version ?? 0)+1, method:event.method,
         origin:{session_id,reason,evidence}, status:"candidate", helped:0, neutral:0, hurt:0, trials:[] });
     } else if (prior && op === "retire") {

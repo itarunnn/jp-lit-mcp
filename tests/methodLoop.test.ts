@@ -50,3 +50,19 @@ describe("調査方法の見直し",()=>{
     expect(JSON.stringify(candidates)).not.toContain("非公開");
   });
 });
+
+it("条件付き・廃止済みの方法を別IDや改訂で復活させない",()=>{
+  for(const stop of [trial("b","hurt"),{...base,op:"retire"}]){
+    const duplicate={...add,id:"alternate",method:{...method,action:" "+method.action}};
+    expect(()=>state(stop,duplicate)).toThrow();
+    const other={...duplicate,method:{...method,action:"対照地図を参照"}};
+    expect(()=>state(stop,other,{...duplicate,op:"revise"})).toThrow();
+    expect(()=>state(stop,other)).not.toThrow();
+  }
+});
+it("検索の評価に紛れた読解や却下を取り出さない",()=>{
+  const partial={session_id:"sample",entries:["reading","reject","toString"].map(outcome=>({
+    tool:"search",cache_key:"k",trace:{search_attempt:{outcome}}
+  }))} as unknown as SessionDocument;
+  expect(deriveCandidates(partial)).toEqual([]);
+});
