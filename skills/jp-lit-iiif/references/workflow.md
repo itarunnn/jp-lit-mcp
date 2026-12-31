@@ -1,12 +1,21 @@
 # IIIF比較・読解の呼び出し
 
-0.21.0向けの手順。CLIとSkillを同じ版へ揃えて使う。開発checkoutはbuild後に使う。0.17.0は比較・出典書き出しまでを提供する。
+0.22.0向けの手順。CLIとSkillを同じ版へ揃えて使う。開発checkoutはbuild後に使う。0.17.0は比較・出典書き出しまでを提供する。
 
-Node22以上を使う。v0.17.0から配布する。通常導入はrepo外から`npx --yes --package=jp-lit-mcp@0.21.0 jp-lit-iiif`を呼ぶ。global/local install済みなら`jp-lit-iiif`を呼ぶ。source checkoutは`npm ci` / `npm run build`後に`node scripts/iiif-workbench.mjs`を呼ぶ。
+Node22以上を使う。v0.17.0から配布する。通常導入はrepo外から`npx --yes --package=jp-lit-mcp@0.22.0 jp-lit-iiif`を呼ぶ。global/local install済みなら`jp-lit-iiif`を呼ぶ。source checkoutは`npm ci` / `npm run build`後に`node scripts/iiif-workbench.mjs`を呼ぶ。
 
 要求JSONはUTF-8、`api_version="0.1"`、JSON内の保存先pathは絶対pathにする。`--request`のpathだけはcaller cwdからの相対指定も使える。stdoutにJSON1件、終了値は0成功／2入力不正／3未対応／4取得・起動失敗。
 
 各操作の利用可否は、実行するCLIの`--help`で確認する。AI候補の登録は[AI読解](ai-reading.md)、保存済み図版の整列・差分と結果登録は[図版比較](image-comparison.md)を読む。各referenceはSkillと一緒に配布される。開発checkoutの詳細ガイドはrepo内の`docs/iiif-workbench.md`を参照する。
+
+## 文学作品の構造化と出力
+
+0.22.0以降のCLIで、取り込み済みの位置付きOCRを使う。資料画像を含む出力の利用条件と保存先を確認する。各要求に `api_version`、`operation` と新規の `output_dir` を指定する。
+
+1. `build_book_structure` に `workspace_path`、同一資料の `text_ids`（1〜4件）、`profile: "literary"` を渡す。`literary_mode` は既定の `auto`、または `prose`・`verse`・`drama`。章名がわかれば文字列配列 `toc_titles` で原行と照合する。分冊には `pages` で全体を通じた頁IDと順序を付ける。
+2. `review-queue.tsv` と診断で判定範囲を確かめ、必要に応じて `review_book_structure` で確認と訂正を記録する。原行と訂正を区別する。
+3. `export_book_structure` に最新の `structure_path` と、`structure_sha256` を `expected_sha256` として渡す。分冊は続く同一資料のパスとハッシュの組を `additional_structures` に昇順で指定する。研究用の `format` は `tei`・`sqlite`、通読用は `markdown`・`epub`。通読用には任意の `title` と `author` を指定できる。EPUB・SQLiteにはuvが必要。
+4. `output_path`、診断、通読版の `reading-index.json` を確認する。本文と原画像を照合し、判定候補と実際に確認した箇所を分けて報告する。
 
 ## ページを調べる
 

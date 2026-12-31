@@ -1,6 +1,6 @@
 # 書籍構造の共通基盤
 
-位置付きOCRから、文字行・図版・表・説明文の領域、読む順序、図版との対応関係を保存します。`general`は原行と領域、`dictionary`は見出し・語義・用例、`illustrated`は図版と説明文・本文参照の候補を追加します。0.21.0の任意CLI `jp-lit-iiif`で利用できます。
+位置付きOCRから、文字行・図版・表・説明文の領域、読む順序、図版との対応関係を保存します。`general`は原行と領域、`dictionary`は見出し・語義・用例、`illustrated`は図版と説明文・本文参照の候補を追加します。`literary`は段落・詩の連・台詞・ト書きの候補を作ります。0.22.0の任意CLI `jp-lit-iiif`で利用できます。
 
 ## 現在の利用範囲
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | 構造化 | `build_book_structure`で1回1〜4 OCR候補を処理し、原行・座標・原layoutとprofileごとの論理候補を保存 |
 | 確認 | `review_book_structure`で領域・文字・説明文対応などの採用・却下・要確認を、確認主体別に記録 |
-| 出力 | `export_book_structure`でSQLiteまたはTEIを新規保存。図群・部分図、複数の原領域、確認・訂正履歴を保持 |
+| 出力 | `export_book_structure`でSQLiteまたはTEIを新規保存。`literary`ではMarkdown・EPUBも選択可能。図群・部分図、複数の原領域、確認・訂正履歴を保持 |
 | 原画像の確認 | SQLiteの頁・領域へのjoinと、TEIの`link_tei`・比較画面から元Canvasの位置へ移動 |
 
 20ページをまとめた実資料試験では、研究用helperで小さい処理単位を集約し、検索用HTMLも作成しました。通常APIの入力上限は1〜4候補です。試験範囲と確認結果は[図版資料での検証例](#図版資料での検証例)にまとめています。
@@ -26,7 +26,7 @@
 }
 ```
 
-要求JSONをUTF-8で保存し、`npx --yes --package=jp-lit-mcp@0.21.0 jp-lit-iiif --request <request.json>`で実行します。開発checkoutでは`npm run build`後に`node scripts/iiif-workbench.mjs --request <request.json>`を使います。1回の対象は1〜4 OCR候補です。出力先は新規directoryを指定します。
+要求JSONをUTF-8で保存し、`npx --yes --package=jp-lit-mcp@0.22.0 jp-lit-iiif --request <request.json>`で実行します。開発checkoutでは`npm run build`後に`node scripts/iiif-workbench.mjs --request <request.json>`を使います。1回の対象は1〜4 OCR候補です。出力先は新規directoryを指定します。
 
 同じCanvasの左右頁は別の`pages`要素にし、`page_id, text_id, sequence_index, printed_label, coverage`を指定します。欠落頁は`text_id: null, coverage: "ocr_failed"`と`canvas_id`を指定して、頁を飛ばした継続判定を保留します。
 
@@ -38,7 +38,7 @@ NDLOCR 2.1の原run内にあるlayout XMLは自動で取り込みます。別保
 
 ## 文学作品を構造化して縦書きで読む
 
-開発版の `literary` は、[ndl-tate-epub](https://github.com/shunsuke-yatabe/ndl-tate-epub) の行配置による判定を参考にした機能です。[許諾と出典](third-party-notices.md)も参照してください。以下の例はこの checkout で `npm run build` 後、各要求をUTF-8のJSONに保存し、順に `node scripts/iiif-workbench.mjs --request <JSONのパス>` で実行します。公開済みの 0.21.0 には含まれません。
+0.22.0 の `literary` は、[ndl-tate-epub](https://github.com/shunsuke-yatabe/ndl-tate-epub) の行配置による判定を参考にした機能です。[許諾と出典](third-party-notices.md)も参照してください。各要求をUTF-8のJSONに保存し、[共通データを作る](#共通データを作る)のコマンドで順に実行します。
 
 ### 構造を作る
 
@@ -87,12 +87,12 @@ NDLOCR 2.1の原run内にあるlayout XMLは自動で取り込みます。別保
 ```
 
 - `epub` は `book.epub` を作ります。縦書き・右綴じで章目次と原頁を収め、図版・表領域があれば原画像から該当箇所を表示します。uv と Python 3.13 系を使います。
-- `markdown` は `book.md` と画像参照用のHTML・CSS・画像を作ります。リンクを保つため出力ディレクトリ単位で扱います。
+- `markdown` は `book.md` と画像参照用のHTML・CSS・画像を作ります。リンクを保つため出力ディレクトリ単位で扱います。原頁の「本文へ」は頁頭、番号は対応する本文を指します。ブラウザから Markdown を開く際のアンカーへの移動は、利用するアプリに依存します。
 - `tei` と `sqlite` は上記の要求から `title` と `author` を外し、それぞれ別の出力先を指定します。原文と訂正の経過や各候補の確認状況を調べる用途に使えます。
 
 通読版は再確認中の訂正を含め現在の field.text を使います。本文の「原図」から保存画像を開きます。SVGの `:target` 対応ビューアでは該当領域に枠が付きます。ページ内の位置が不明な場合は原頁だけを示します。`reading-index.json` で本文のアンカーから単位ID、印刷頁、Canvas ID、原行、画像とCanvasの矩形を確認できます。読書端末によって縦書きや枠表示の対応が異なります。
 
-**分冊をつなぐ場合**は作成時に `pages` で各頁に全体で一意な `page_id` と通しの `sequence_index` を付けます。出力時は最初の分冊に続けて `"additional_structures": [{"structure_path": "J:/Research/example/literary-2/structure.json", "expected_sha256": "<第2分冊のstructure_sha256>"}]` を指定します。同じworkspace・資料の文学用分冊を昇順に並べ、各分冊で原資料とハッシュを検証します。上限は追加249件、構造JSONの合計64 MiBで、共通スキーマの上限も適用されます。欠頁は作成時に `pages` へ明記してください。
+**分冊をつなぐ場合**は作成時に `pages` で各頁に全体で一意な `page_id` と通しの `sequence_index` を付けます。出力時は最初の分冊に続けて `"additional_structures": [{"structure_path": "J:/Research/example/literary-2/structure.json", "expected_sha256": "<第2分冊のstructure_sha256>"}]` を指定します。同じworkspace・資料の文学用分冊を昇順に並べ、各分冊で原資料とハッシュを検証します。空白頁や図版頁も含め、同じOCR候補は一度だけ指定してください。上限は追加249件、構造JSONの合計64 MiBで、共通スキーマの上限も適用されます。欠頁は作成時に `pages` へ明記してください。
 
 原画像とOCR本文を含むファイルはローカルに保存されます。画像や透かし、原ファイルのパスが含まれるため、利用条件と保存先を確認してください。変換処理は外部AIを呼び出しません。
 

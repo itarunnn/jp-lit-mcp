@@ -4,7 +4,7 @@
 
 Python 3.13系とuvを使用します。SQLiteの実行依存はPython標準ライブラリです。TEIの生成はNode.js側で行います。検証時は開発依存のlxmlと固定版TEI schemaを使います。
 
-開発版では文学用の縦書きEPUBも扱います。Node.jsで生成した構成ファイルのハッシュを照合し、Python標準ライブラリのzipfileで梱包します。
+文学作品のEPUB出力にも対応しています。Node.jsで生成した構成ファイルのハッシュを照合し、Python標準ライブラリのzipfileで梱包します。
 
 通常の入口は`jp-lit-iiif`の`export_book_structure`です。Node.js側が原資料とsnapshotのhash・出力先を検査してから、このmoduleを呼びます。
 

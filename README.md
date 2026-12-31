@@ -357,7 +357,7 @@ XML: J:\Research\tei\manyo.xml
 TEI readerを使うときは、基本環境に[uvを追加](docs/install/runtime-requirements.md#tei-readerの環境を準備する)して次を実行します。指定Python 3.13.15と専用環境は、初回起動時にuvが自動で準備します。
 
 ```sh
-npx --yes --package=jp-lit-mcp@0.21.0 jp-lit-tei-reader --help
+npx --yes --package=jp-lit-mcp@0.22.0 jp-lit-tei-reader --help
 ```
 
 [TEIの使い方](docs/tei-reader.md)に、万葉集・延喜式の研究例と論文、廣瀬本での読解と文献調査の往復、漱石・源氏物語も含む公開資料の案内、jp-litでの検索例、導入とAIへの依頼・結果の確認をまとめています。手動実行や要求JSONは[CLI技術資料](packages/tei-reader/README.md)を参照してください。画像を見比べる作業には公開元のビューワを併用し、readerの抽出結果と画像の実見・校合を別々に記録します。
@@ -482,7 +482,7 @@ IIIF比較画面では、複数機関の古典籍を1〜4窓に並べ、本文�
 
 0.19.0では、位置付きOCRから辞書項目や図版・説明文の対応候補を作り、SQLiteとTEIへ保存できます。図群と部分図、重複した検出、確認・訂正履歴を保持し、原画像の該当位置へ戻って確認します。[書籍構造の共通基盤](docs/book-structure.md)に操作と20ページの検証結果をまとめています。
 
-開発版の [文学作品の構造化と縦書き読書版](docs/book-structure.md#文学作品を構造化して縦書きで読む) は、位置付きOCRから段落、詩の連、台詞・役名、ト書きの候補を作ります。TEI・SQLiteで調べたり、原画像へのリンクが付いたMarkdown・EPUBで読んだりできます。EPUBの作成にはSQLiteと同じuv環境を使います。
+0.22.0で追加した[文学作品の構造化と読書版の出力](docs/book-structure.md#文学作品を構造化して縦書きで読む) は、位置付きOCRから段落、詩の連、台詞・役名、ト書きの候補を作ります。TEI・SQLiteで調べたり、原画像へのリンクが付いたMarkdown・EPUBで読んだりできます。EPUBの作成にはSQLiteと同じuv環境を使います。
 
 OCRは、近代活字のNDLOCR Lite／通常版NDLOCR 2.1、古典籍のLite版／GPU版を選べます。導入済みLocal OCRへのローカルAPI接続と、公開画像を指定したModal A10での処理も使えます。[OCRの選択と画像校合](docs/iiif-workbench.md#くずし字ocrを使い画像と校合する)を参照してください。
 
@@ -498,7 +498,7 @@ OCRは、近代活字のNDLOCR Lite／通常版NDLOCR 2.1、古典籍のLite版�
 | IIIFとTEI本文の対応付け | TEI readerの環境 |
 | 図版の類似検索・整列・差分 | uvと初回セットアップ。Python・画像解析ライブラリを準備 |
 | 手元画像のくずし字OCR | OCRエンジン・モデルと、その実行環境の別途導入 |
-| 書籍構造のSQLite出力 | uvとPython 3.13系。TEIの生成はNode.jsで実行 |
+| 書籍構造のSQLite・EPUB出力 | uvとPython 3.13系。TEIの生成はNode.jsで実行 |
 
 Pythonの自動準備には初回のネット接続と、uvの自動ダウンロードが許可された設定が必要です。TEI読解・IIIF操作をAIへ依頼するときは、ローカルコマンドを実行できるアプリを使います。[機能別の必要環境と準備手順](docs/install/runtime-requirements.md)に、uvの導入、起動確認、図版解析・OCRの追加手順をまとめています。
 
