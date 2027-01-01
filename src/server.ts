@@ -655,7 +655,7 @@ export function createServer(env: ServerEnv = process.env) {
   server.registerTool(
     "jp_lit_record_method",
     {
-      description: "write: 調査方法のローカル履歴へ候補・別調査での試行結果・改訂・廃止を追記する。jp_lit_review_methods の revision を expected_revision に指定。根拠には event.session_id 内の tool と cache_key、確認位置を指定する。",
+      description: "write: 調査方法のローカル履歴へ候補・別調査での試行結果・改訂・廃止を追記する。jp_lit_review_methods の revision を expected_revision に指定。trial では試した版を event.method_version に指定。根拠には event.session_id 内の tool と cache_key、確認位置を指定し、自動候補の signal を保持する。",
       inputSchema: recordMethodInput.shape,
       annotations: LOCAL_WRITE_ANNOTATIONS
     },

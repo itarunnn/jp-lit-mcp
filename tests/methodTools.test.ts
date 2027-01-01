@@ -76,3 +76,49 @@ it("保存先のリンクと壊れた台帳を上書きしない",async()=>{
   writeFileSync(join(sub,readdirSync(sub)[0]),"{}");
   await expect(other.review(request)).rejects.toThrow();
 });
+
+it("調査中に改訂された方法に旧版の結果を付けない",async()=>{
+  const {sessions,review,record}=setup();
+  const session_id=await prepare(sessions);
+  const {method,evidence}=(await review({...request,session_id})).structuredContent.candidates[0];
+  const add={op:"add",id:"m",method,session_id,evidence,reason:"条件が多い"};
+  await record({...request,event:add,expected_revision:0});
+  const other=await prepare(sessions);
+  const tested=(await review(request)).structuredContent.suggestions[0];
+  const revise={...add,op:"revise",method:{...method,action:"年代を先に外す"}};
+  await record({...request,event:revise,expected_revision:1});
+  const {revision}=(await review({...request,session_id:other})).structuredContent;
+  const trial={op:"trial",id:tested.id,session_id:other,evidence,outcome:"helped",reason:"資料を特定"};
+  const save=(event:unknown)=>record({...request,event,expected_revision:revision});
+  await expect(save(trial)).rejects.toThrow();
+  await expect(save({...trial,method_version:tested.version})).rejects.toThrow();
+  expect((await review(request)).structuredContent.methods[0]).toMatchObject({version:2,helped:0});
+  const fresh={...trial,session_id:await prepare(sessions),method_version:2};
+  expect((await save(fresh)).structuredContent.method).toMatchObject({version:2,helped:1});
+});
+
+it("再注釈後に古い自動候補を登録せず、記録済みの根拠は当時の評価を保つ",async()=>{
+  const {sessions,review,record}=setup();
+  const session_id=await prepare(sessions);
+  const {method,evidence}=(await review({...request,session_id})).structuredContent.candidates[0];
+  const event={op:"add",id:"m",method,session_id,evidence,reason:"検索条件を再検討"};
+  await record({...request,event,expected_revision:0});
+  await sessions.annotateEntry({...ref,selected_items:[],trace:{search_attempt:{
+    source:null,query:"港",purpose:"調査",total:1,returned_count:1,extracted_count:1,outcome:"useful"
+  }}},session_id);
+  const stale={...event,id:"n",method:{...method,action:"別の検索先を試す"}};
+  await expect(record({...request,event:stale,expected_revision:1})).rejects.toThrow();
+  const report=(await review({...request,session_id})).structuredContent;
+  expect(report.revision).toBe(1);
+  expect(report.methods[0].origin.evidence).toMatchObject({signal:"empty"});
+  expect(report.candidates).toEqual([]);
+});
+
+it("同一の操作でも適用条件が違う候補は残す",async()=>{
+  const {sessions,review,record}=setup();
+  const session_id=await prepare(sessions);
+  const {method,evidence}=(await review({...request,session_id})).structuredContent.candidates[0];
+  const event={op:"add",id:"m",method:{...method,condition:"人名で候補なし"},session_id,evidence,reason:"検索条件を再検討"};
+  await record({...request,event,expected_revision:0});
+  expect((await review({...request,session_id})).structuredContent.candidates).toHaveLength(1);
+});

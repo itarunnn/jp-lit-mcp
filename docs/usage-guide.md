@@ -1305,8 +1305,8 @@ NDL リサーチ・ナビの曖昧検索は API / MCP source ではなく、リ�
 「今回の空振りを振り返って、次回試す方法を一つ提案して。調査グループは地域史、課題は地名照合」と依頼する。保存したいときはその旨を伝える。外部のDBなしで利用できる。
 
 1. jp_lit_review_methods に次のJSONを渡す。実際の session_id に置き換える。新しい調査の開始時には session_id を省いて登録済みの方法だけを読む。
-2. 候補の根拠を確認し、手順と反例を具体化する。jp_lit_record_method へ2番目のJSONを渡す場合は revision と資料の参照を実際の値にする。
-3. 次の調査で該当する方法を試す。新しい調査の参照に替え、同じ id の event で op を trial、method の代わりに outcome を指定する。reason に適用前後の差を書く。条件が合わないときは保留し、手順の見直しや廃止は[仕様](reference.md#調査方法の評価と再利用)に従う。
+2. 候補の根拠を確認し、手順と反例を具体化する。自動候補の根拠を使う場合は signal を含む evidence 全体を転記する。jp_lit_record_method へ2番目のJSONを渡す場合は revision と資料の参照を実際の値にする。
+3. 次の調査で該当する方法の id と version を控えてから試す。新しい調査の参照に替え、同じ id の event で op を trial、method の代わりに outcome と method_version（試した版）を指定する。reason に適用前後の差を書く。条件が合わないときは保留し、手順の見直しや廃止は[仕様](reference.md#調査方法の評価と再利用)に従う。
 
 ```json
 {"mode":"methods","scope":{"project":"地域史","task":"地名照合"},"session_id":"2026-01-01-123456-12345678"}

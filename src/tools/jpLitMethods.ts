@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { deriveCandidates, methodEvent, methodScope, recommendations } from "../lib/methodLoop.js";
+import { deriveCandidates, methodEvent, methodKey, methodScope, recommendations } from "../lib/methodLoop.js";
 import { methodStore } from "../lib/persistence/methodStore.js";
 import type { SessionStore } from "../lib/persistence/sessionStore.js";
 
@@ -27,9 +27,9 @@ export function createMethodTools(sessions:Pick<SessionStore,"readById">,baseDir
     const enabled=mode==="methods";
     const {revision,methods,history}=enabled ? methodStore(baseDir,scope).read() :
       {revision:0,methods:[],history:[]};
-    const known=new Set(history.flatMap(({event})=>"method" in event ? [event.method.action] : []));
+    const known=new Set(history.flatMap(({event})=>"method" in event ? [methodKey(event.method)] : []));
     const candidates=enabled && session_id ? deriveCandidates(await readSession(session_id))
-      .filter(c=>!known.has(c.method.action)) : [];
+      .filter(c=>!known.has(methodKey(c.method))) : [];
     return response({schema_version:1,scope,enabled,revision,methods,
       suggestions:recommendations(methods),candidates,
       ...(enabled && include_history ? {history} : {})});
@@ -40,6 +40,12 @@ export function createMethodTools(sessions:Pick<SessionStore,"readById">,baseDir
     const {tool,cache_key}=event.evidence;
     if (!session.entries.some(e=>e.tool===tool && e.cache_key===cache_key)) {
       throw new Error("根拠のツールと保存キーが指定セッションにありません");
+    }
+    const {signal,locator}=event.evidence;
+    if (signal && !deriveCandidates(session).some(candidate =>
+      candidate.signal===signal && candidate.evidence.locator===locator &&
+      candidate.evidence.tool===tool && candidate.evidence.cache_key===cache_key)) {
+      throw new Error("抽出時の評価と現在の注釈が一致しません。調査記録を再確認してください");
     }
     const saved=methodStore(baseDir,scope).append(expected_revision,event);
     return response({schema_version:1,scope,...saved});

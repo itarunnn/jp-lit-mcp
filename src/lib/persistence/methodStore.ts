@@ -53,7 +53,9 @@ export function methodStore(baseDir:string, input:z.input<typeof methodScope>) {
   function append(expected:number,event:MethodEvent) {
     const {history,revision}=read();
     if (revision!==expected) throw new Error("履歴を再読し、番号と内容を確認してください");
-    const row=rowSchema.parse({schema_version:1,scope,event,revision:revision+1,recorded_at:new Date().toISOString()});
+    // 旧履歴は記録順で再生し、新規の版指定なしの試行は初版にだけ結び付ける。
+    const observed=event.op==="trial" ? {...event,method_version:event.method_version ?? 1} : event;
+    const row=rowSchema.parse({schema_version:1,scope,event:observed,revision:revision+1,recorded_at:new Date().toISOString()});
     const methods=reduceMethods([...history.map(r=>r.event),row.event]);
     ready(true);
     const temp=join(dir,randomUUID()+".tmp");

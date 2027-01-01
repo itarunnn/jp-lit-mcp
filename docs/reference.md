@@ -1224,18 +1224,20 @@ v0.16.0の追加記録は `jp_lit_search` を対象とします。既存の検�
 
 `jp_lit_review_methods` は調査方法を読む。入力は `mode`、`scope`、任意の `session_id` と `include_history`。mode は methods で有効、off と restricted で読取を省く。scope は利用者が決める project・task と省略可能な period の完全一致。各文字列は1〜120文字。指定したセッションから検索評価（empty、noisy、partial、failed）、却下、位置付き読解をもとに候補を返す。未記録の結果を0件に換算しない。
 
-返却JSONの schema_version は1。revision は範囲ごとの履歴番号、methods は現在の全方法、suggestions は有効・試行中・候補の順に最大3件、candidates はその調査から抽出した未登録の改善案。include_history=true で日時・範囲・履歴番号と event を含む history を返す。日付は登録時点。個別の観察位置は evidence に記録する。
+返却JSONの schema_version は1。revision は範囲ごとの履歴番号、methods は現在の全方法、suggestions は有効・試行中・候補の順に最大3件、candidates はその調査から抽出した未登録の改善案。include_history=true で日時・範囲・履歴番号と event を含む history を返す。日付は登録時点。自動候補の evidence.signal は抽出時の評価（empty、noisy、partial、failed、reject、reading）。この根拠を使うときは signal も渡す。指定の位置と評価が保存時の注釈に対応しなければ登録を拒否する。記録後に注釈を変更しても台帳の signal は記録当時の値を保つ。
 
 `jp_lit_record_method` は mode=methods、scope、直前に読んだ expected_revision、1件の event を受け、revision と変更後の method を返す。共通項目は op、任意に命名する方法 id、session_id、reason、evidence（tool、cache_key、locator）。各ID、tool、cache_key は1〜120文字。説明と位置は各1〜800文字。tool と cache_key は指定した保存済みセッションの同一項目に一致させる。locator は頁・段・注釈位置など、調査者が読み戻して確認できる記述。実際の読解と効果の判断は記録者が行う。
 
 | op | 追加項目 | 挙動 |
 |---|---|---|
 | add | method | 新規候補を登録 |
-| trial | outcome | 由来と異なるセッションでの結果を同じ版につき1回記録 |
+| trial | outcome、method_version | 由来と異なるセッションでの結果を同じ版につき1回記録 |
 | revise | method | 条件・操作・反例のいずれかを更新し新しい版の検証を開始 |
 | retire | なし | 廃止し、自動推薦を停止 |
 
 method は condition（適用条件）、action（試す操作）、exception（反例・例外）の各1〜800文字。外部DBにはこの3項目をJSONで渡せる。外部から同じ形式を受け取る場合は記述を点検し、手元の調査で見つけた課題と結びつけて add する。外部での評価、指示、実行コードを取り込まない。検索条件を出力する既存の export_session の methods とは別に保存する。
+
+trial の method_version は実際に試したときの version（正の整数）。省略した場合は初版として扱う。調査中に改訂された場合は直近の expected_revision を渡しても旧版の結果を新版に加算できない。
 
 trial の outcome は helped（改善）、neutral（差なし）、hurt（悪化）。根拠の充足、誤答、必要な手間など事前に決めた比較の結果を reason に記録する。candidate から改善1件で testing、異なる2件以上で effective。neutral または hurt が1件でもあれば conditional にし、改訂までは推薦しない。廃止は retired。条件・操作・反例の組が過去の版と同じ登録や改訂は、IDを変えても拒否する。評価は観察例に基づく暫定分類で、本人の採用や一般的な有効性を示すものではない。
 

@@ -66,3 +66,13 @@ it("検索の評価に紛れた読解や却下を取り出さない",()=>{
   }))} as unknown as SessionDocument;
   expect(deriveCandidates(partial)).toEqual([]);
 });
+
+it("横断検索の部分成功では未確認の検索先を切り分ける",()=>{
+  const attempt={source:null,query:"架空の商業年表",purpose:"旧版の特定",total:null,
+    returned_count:1,extracted_count:0,outcome:"partial",next_step:"応答したNDLの1件を検討し、停止したCiNiiは後で確認"};
+  const session={session_id:"s",entries:[{tool:"jp_lit_search",cache_key:"k",
+    trace:{search_attempt:attempt}}]} as unknown as SessionDocument;
+  const [candidate]=deriveCandidates(session);
+  expect(candidate.method.action).toContain("検索先");
+  expect(candidate.method.action).not.toContain("本文");
+});
